@@ -6,6 +6,8 @@ const state = {
   includeGlobalInWatchlist: true,
   pickerPlatform: "All",
   authMode: "login", // login | register
+  page: 1,
+  pageSize: 15,
   knownGames: [],
   commits: [],
   watchlist: [],
@@ -29,20 +31,11 @@ const state = {
 };
 
 const MAX_VISIBLE_GAME_PILLS = 6;
-const FEED_PAGE_SIZE = 15;
-const GAMES_PAGE_SIZE = 20;
 const EXTRA_GAMES_CHUNK = 50;
 const GAME_CARD_VISIBLE_UPDATES = 3;
 
 let pollTimer = null;
-let lazyObserver = null;
 let commitMap = new Map();
-let lazyState = {
-  mode: "", // feed | games
-  items: [],
-  rendered: 0,
-  lastBucket: "",
-};
 const $ = (id) => document.getElementById(id);
 
 function esc(str) {
@@ -554,15 +547,7 @@ function getFilteredCommits() {
   });
 }
 
-function disconnectLazyObserver() {
-  if (lazyObserver) {
-    lazyObserver.disconnect();
-    lazyObserver = null;
-  }
-}
-
 function renderMainContent() {
-  disconnectLazyObserver();
   $("watchlistSubbar").classList.toggle("hidden", state.tab !== "watchlist");
   const container = $("mainContent");
 
@@ -592,88 +577,86 @@ function renderMainContent() {
   renderFeedView(container, commits);
 }
 
-function initLazyContainer(container, mode, items) {
-  lazyState = {
-    mode,
-    items,
-    rendered: 0,
-    lastBucket: "",
-  };
-
-  container.innerHTML = `
-    <div id="lazyItemsRoot"></div>
-    <div class="lazy-loader hidden" id="lazySentinel">
-      <div class="inline-row">
-        <span class="spinner spinner-dark"></span>
-        <span id="lazyStatusText">Loading more…</span>
-      </div>
-      <button type="button" class="btn btn-ghost btn-sm" id="lazyLoadMoreBtn">Load more</button>
-    </div>
-  `;
-
-  appendNextLazyBatch();
-
-  const sentinel = $("lazySentinel");
-  if (sentinel && "IntersectionObserver" in window) {
-    lazyObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          appendNextLazyBatch();
-        }
-      },
-      { rootMargin: "250px" }
-    );
-    lazyObserver.observe(sentinel);
+function buildPageNumbers(current, total) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
   }
+  const pages = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+  if (left > 2) pages.push("...");
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
 }
 
-function appendNextLazyBatch() {
-  const root = $("lazyItemsRoot");
-  const sentinel = $("lazySentinel");
-  if (!root || !sentinel) return;
+function renderPaginationBar(page, totalPages, total, startIdx, endIdx, noun) {
+  const pageBtns =
+    totalPages > 1
+      ? `<div class="pagination-pages">
+          <button type="button" class="page-btn" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>← Prev</button>
+          ${buildPageNumbers(page, totalPages)
+            .map((p) =>
+              p === "..."
+                ? `<span class="page-ellipsis">…</span>`
+                : `<button type="button" class="page-btn ${p === page ? "active" : ""}" data-page="${p}" ${
+                    p === page ? 'aria-current="page"' : ""
+                  }>${p}</button>`
+            )
+            .join("")}
+          <button type="button" class="page-btn" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}>Next →</button>
+        </div>`
+      : "";
 
-  const pageSize = lazyState.mode === "games" ? GAMES_PAGE_SIZE : FEED_PAGE_SIZE;
-  const total = lazyState.items.length;
-  if (lazyState.rendered >= total) {
-    sentinel.classList.add("hidden");
-    disconnectLazyObserver();
-    return;
-  }
+  const sizeOptions = [10, 15, 25, 50]
+    .map((n) => `<option value="${n}" ${n === state.pageSize ? "selected" : ""}>${n} / page</option>`)
+    .join("");
 
-  const nextItems = lazyState.items.slice(lazyState.rendered, lazyState.rendered + pageSize);
-  lazyState.rendered += nextItems.length;
+  return `
+    <nav class="pagination-bar" aria-label="Pagination">
+      <span class="pagination-info">Showing ${startIdx + 1}–${endIdx} of ${total} ${noun}</span>
+      ${pageBtns}
+      <select class="page-size-select" id="pageSizeSelect" aria-label="Items per page">
+        ${sizeOptions}
+      </select>
+    </nav>
+  `;
+}
 
-  if (lazyState.mode === "games") {
-    root.insertAdjacentHTML("beforeend", nextItems.map(renderGameGroupCard).join(""));
+function renderPaginatedList(container, mode, items) {
+  const total = items.length;
+  const perPage = state.pageSize;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  state.page = Math.min(Math.max(1, state.page), totalPages);
+
+  const startIdx = (state.page - 1) * perPage;
+  const endIdx = Math.min(total, startIdx + perPage);
+  const slice = items.slice(startIdx, endIdx);
+
+  let itemsHtml = "";
+  if (mode === "games") {
+    itemsHtml = slice.map(renderGameGroupCard).join("");
   } else {
-    for (const c of nextItems) {
+    let lastBucket = "";
+    const parts = [];
+    for (const c of slice) {
       const bucket = dateBucket(c.date);
-      if (bucket !== lazyState.lastBucket) {
-        lazyState.lastBucket = bucket;
-        root.insertAdjacentHTML(
-          "beforeend",
-          `<div class="date-group-title">${bucket}</div><div class="feed-list"></div>`
-        );
+      if (bucket !== lastBucket) {
+        if (lastBucket) parts.push("</div>");
+        lastBucket = bucket;
+        parts.push(`<div class="date-group-title">${bucket}</div><div class="feed-list">`);
       }
-      const lists = root.querySelectorAll(".feed-list");
-      const targetList = lists[lists.length - 1];
-      if (targetList) {
-        targetList.insertAdjacentHTML("beforeend", renderNewsCard(c));
-      }
+      parts.push(renderNewsCard(c));
     }
+    if (lastBucket) parts.push("</div>");
+    itemsHtml = parts.join("");
   }
 
-  const remaining = total - lazyState.rendered;
-  if (remaining > 0) {
-    const noun = lazyState.mode === "games" ? "games" : "updates";
-    $("lazyStatusText").textContent = `Showing ${lazyState.rendered} of ${total} ${noun}`;
-    $("lazyLoadMoreBtn").textContent = `Load ${Math.min(pageSize, remaining)} more`;
-    sentinel.classList.remove("hidden");
-  } else {
-    sentinel.classList.add("hidden");
-    disconnectLazyObserver();
-  }
-  syncReadMoreButtons(root);
+  const noun = mode === "games" ? "games" : "updates";
+  container.innerHTML =
+    itemsHtml + renderPaginationBar(state.page, totalPages, total, startIdx, endIdx, noun);
+  syncReadMoreButtons(container);
 }
 
 function syncReadMoreButtons(scopeEl) {
@@ -853,11 +836,11 @@ function renderByGameView(container) {
     return;
   }
 
-  initLazyContainer(container, "games", groups);
+  renderPaginatedList(container, "games", groups);
 }
 
 function renderFeedView(container, commits) {
-  initLazyContainer(container, "feed", commits);
+  renderPaginatedList(container, "feed", commits);
 }
 
 function sortAffectedGames(games) {
@@ -1016,6 +999,7 @@ function renderNewsCard(c) {
 
 function switchTab(tabName) {
   state.tab = tabName;
+  state.page = 1;
   $("mainTabs").querySelectorAll(".tab").forEach((t) => {
     t.classList.toggle("active", t.dataset.tab === tabName);
   });
@@ -1028,8 +1012,15 @@ function openPicker() {
   renderPickerResults();
 }
 
+function goToPage(p) {
+  state.page = p;
+  renderMainContent();
+  const nav = $("mainTabs");
+  if (nav) nav.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function wireEvents() {
-  // Single delegated handler for all lazy-loaded cards, pills, and buttons
+  // Single delegated handler for all cards, pills, pagination, and buttons
   $("mainContent").addEventListener("click", (e) => {
     const target = e.target.closest("button");
     if (!target) return;
@@ -1038,12 +1029,13 @@ function wireEvents() {
       requireLoginOrRun(openPicker);
       return;
     }
-    if (target.id === "lazyLoadMoreBtn") {
-      appendNextLazyBatch();
+    if (target.dataset.page && !target.disabled) {
+      goToPage(Number(target.dataset.page));
       return;
     }
     if (target.dataset.filterGame) {
       state.selectedGame = target.dataset.filterGame;
+      state.page = 1;
       renderAll();
       return;
     }
@@ -1165,6 +1157,14 @@ function wireEvents() {
     if (!input) return;
     renderExtraGamesList(input.dataset.extraFilter, input.value, EXTRA_GAMES_CHUNK);
   });
+
+  $("mainContent").addEventListener("change", (e) => {
+    const sel = e.target.closest("#pageSizeSelect");
+    if (!sel) return;
+    state.pageSize = Number(sel.value) || 15;
+    state.page = 1;
+    renderMainContent();
+  });
   $("authBtn").addEventListener("click", async () => {
     if (state.auth.authenticated) {
       await apiPost("/api/auth/logout", {});
@@ -1242,6 +1242,7 @@ function wireEvents() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       state.search = e.target.value;
+      state.page = 1;
       renderMainContent();
     }, 150);
   });
@@ -1249,11 +1250,13 @@ function wireEvents() {
   $("clearFilterBtn").addEventListener("click", () => {
     state.selectedGame = "";
     state.unreadOnly = false;
+    state.page = 1;
     renderAll();
   });
 
   $("includeGlobalToggle").addEventListener("change", (e) => {
     state.includeGlobalInWatchlist = e.target.checked;
+    state.page = 1;
     renderMainContent();
   });
 
