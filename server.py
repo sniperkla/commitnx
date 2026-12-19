@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Multi-user, security-hardened HTTP server + shared background poller for NXNative Commit News."""
 
+import gzip
+import hashlib
 import hmac
 import http.cookies
 import json
@@ -38,10 +40,13 @@ _sync_status = {"running": False, "last_result": None}
 _rate_lock = threading.Lock()
 _login_failures: dict[str, list[float]] = {}
 _register_attempts: dict[str, list[float]] = {}
+_history_requests: dict[str, list[float]] = {}
 LOGIN_MAX_FAILS = 5
 LOGIN_WINDOW_SEC = 15 * 60
 REGISTER_MAX_ATTEMPTS = 5
 REGISTER_WINDOW_SEC = 60 * 60
+HISTORY_MAX_REQS = 15
+HISTORY_WINDOW_SEC = 60
 
 
 def _check_rate_limit(store: dict[str, list[float]], ip: str, limit: int, window: int) -> tuple[bool, int]:
@@ -181,13 +186,43 @@ class NewsHandler(BaseHTTPRequestHandler):
             "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
         )
 
-    def _send_json(self, data: dict | list, status: int = 200, extra_headers: list[tuple[str, str]] | None = None) -> None:
-        body = json.dumps(data).encode("utf-8")
+    def _accepts_gzip(self) -> bool:
+        return "gzip" in self.headers.get("Accept-Encoding", "").lower()
+
+    def _send_json(
+        self,
+        data: dict | list,
+        status: int = 200,
+        extra_headers: list[tuple[str, str]] | None = None,
+        use_etag: bool = False,
+    ) -> None:
+        body = json.dumps(data, separators=(",", ":")).encode("utf-8")
+        etag = f'"{hashlib.sha256(body).hexdigest()[:20]}"' if use_etag else ""
+        if use_etag and self.headers.get("If-None-Match", "").strip() == etag:
+            self.send_response(304)
+            self._send_security_headers()
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, no-cache")
+            self.end_headers()
+            return
+
+        compressed = False
+        if len(body) > 1024 and self._accepts_gzip():
+            body = gzip.compress(body, compresslevel=5)
+            compressed = True
+
         self.send_response(status)
         self._send_security_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if use_etag:
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, no-cache")
+        else:
+            self.send_header("Cache-Control", "no-store")
         if extra_headers:
             for k, v in extra_headers:
                 self.send_header(k, v)
@@ -263,9 +298,17 @@ class NewsHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self._send_security_headers()
         ctype = ctype or "application/octet-stream"
-        if ctype.startswith("text/") or ctype in ("application/javascript", "application/json", "image/svg+xml"):
+        is_text = ctype.startswith("text/") or ctype in ("application/javascript", "application/json", "image/svg+xml")
+        if is_text:
             ctype = f"{ctype}; charset=utf-8"
+        compressed = False
+        if is_text and len(data) > 1024 and self._accepts_gzip():
+            data = gzip.compress(data, compresslevel=5)
+            compressed = True
         self.send_header("Content-Type", ctype)
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-cache, must-revalidate")
         self.end_headers()
@@ -328,6 +371,7 @@ class NewsHandler(BaseHTTPRequestHandler):
                 "branch": raw_settings.get("branch", "main"),
                 "poll_minutes": raw_settings.get("poll_minutes", "10"),
                 "last_sync": raw_settings.get("last_sync", ""),
+                "last_games_sync": raw_settings.get("last_games_sync", ""),
                 "rate_limit_remaining": raw_settings.get("rate_limit_remaining", ""),
                 "has_token": bool(raw_settings.get("github_token", "").strip()),
                 "encryption": "AES-256-GCM" if crypto_util.HAS_AESGCM else "HMAC-Stream (dev)",
@@ -356,16 +400,27 @@ class NewsHandler(BaseHTTPRequestHandler):
                     },
                     "syncing": _sync_status["running"],
                     "last_sync_result": _sync_status["last_result"],
-                }
+                },
+                use_etag=True,
             )
             return
 
         if path == "/api/games":
             games = list(db.get_all_games().values())
-            self._send_json({"games": games})
+            self._send_json({"games": games}, use_etag=True)
             return
 
         if path.startswith("/api/game-history/"):
+            ip = self._client_ip()
+            allowed, retry_after = _check_rate_limit(_history_requests, ip, HISTORY_MAX_REQS, HISTORY_WINDOW_SEC)
+            if not allowed:
+                self._send_json(
+                    {"ok": False, "error": f"Rate limit reached. Try again in {retry_after}s.", "commits": []},
+                    status=429,
+                    extra_headers=[("Retry-After", str(retry_after))],
+                )
+                return
+            _record_rate_event(_history_requests, ip, HISTORY_WINDOW_SEC)
             tid = path[len("/api/game-history/"):].strip()
             res = github_sync.fetch_game_history(tid, limit=30)
             self._send_json(res, status=200 if res.get("ok") else 400)

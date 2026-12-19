@@ -9,6 +9,7 @@ Order of sources (all cached persistently under /data/icons/ and served from 'se
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import html
 import json
@@ -146,9 +147,11 @@ def _refresh_titledb_index() -> None:
                 _icon_index = compact
                 _index_loaded = True
             print(f"TitleDB icon index ready: {len(compact)} titles", flush=True)
+        del parsed, raw
     except Exception as exc:
         print(f"TitleDB icon index skipped: {exc}", flush=True)
     finally:
+        gc.collect()
         with _index_lock:
             _index_warming = False
 
@@ -355,9 +358,16 @@ def get_game_icon(title_id: str, game_name: str = "") -> tuple[bytes, str, int]:
     if cached:
         return (cached[0], cached[1], 604800)
 
+    # Prevent bots from triggering external fetches for unknown/random Title IDs
+    known = db.get_all_games()
+    if known and tid not in known:
+        return (render_monogram_svg(tid, game_name), "image/svg+xml; charset=utf-8", 3600)
+
     warm_index_async()
 
     with _inflight_guard:
+        if len(_inflight_locks) > 512:
+            _inflight_locks.clear()
         tid_lock = _inflight_locks.setdefault(tid, threading.Lock())
 
     with tid_lock:

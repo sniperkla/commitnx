@@ -14,20 +14,48 @@ DB_PATH = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "nxnative_news.db"),
 )
 _lock = threading.RLock()
+_shared_conn: sqlite3.Connection | None = None
+_shared_conn_path: str = ""
 
 SECRET_SETTINGS = {"github_token"}
 SESSION_TTL_DAYS = 7
 
 
-def get_conn() -> sqlite3.Connection:
-    parent = os.path.dirname(os.path.abspath(DB_PATH))
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
+class _NonClosingConn:
+    """Thin proxy so existing `conn.close()` calls reuse the persistent SQLite connection."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def close(self) -> None:
+        return None
+
+    def __getattr__(self, name: str):
+        return getattr(self._conn, name)
+
+
+def get_conn() -> _NonClosingConn:
+    global _shared_conn, _shared_conn_path
+    with _lock:
+        if _shared_conn is not None and _shared_conn_path == DB_PATH:
+            return _NonClosingConn(_shared_conn)
+        if _shared_conn is not None:
+            try:
+                _shared_conn.close()
+            except Exception:
+                pass
+        parent = os.path.dirname(os.path.abspath(DB_PATH))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA temp_store=MEMORY;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        _shared_conn = conn
+        _shared_conn_path = DB_PATH
+        return _NonClosingConn(conn)
 
 
 def init_db() -> None:
@@ -709,7 +737,9 @@ def get_commits(
             result = []
             for idx, r in enumerate(rows):
                 d = dict(r)
-                d["files"] = json.loads(d.pop("files_json") or "[]")
+                all_files = json.loads(d.pop("files_json") or "[]")
+                d["files_count"] = len(all_files)
+                d["files"] = all_files[:20]
                 d["affected_games"] = json.loads(d.pop("affected_games_json") or "[]")
                 d["shader_chain_changed"] = bool(d["shader_chain_changed"])
                 d["is_global_impact"] = bool(d["is_global_impact"])

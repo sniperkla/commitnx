@@ -151,6 +151,8 @@ async function loadGamesRegistry() {
   } catch (_) {}
 }
 
+let lastGamesSyncSeen = "";
+
 async function loadFeed() {
   try {
     const data = await apiGet("/api/feed");
@@ -163,6 +165,13 @@ async function loadFeed() {
     state.auth = data.auth || state.auth;
     state.syncing = Boolean(data.syncing);
     state.lastSyncResult = data.last_sync_result || null;
+
+    const gs = state.settings.last_games_sync || "";
+    if (gs && gs !== lastGamesSyncSeen) {
+      lastGamesSyncSeen = gs;
+      if (state.knownGames.length) loadGamesRegistry();
+    }
+
     renderAll();
     scheduleNextPoll(state.syncing);
   } catch (err) {
@@ -173,10 +182,13 @@ async function loadFeed() {
 
 function scheduleNextPoll(isSyncing) {
   clearTimeout(pollTimer);
-  pollTimer = setTimeout(async () => {
-    await loadGamesRegistry();
-    await loadFeed();
-  }, isSyncing ? 1500 : 60000);
+  if (document.visibilityState === "hidden" && !isSyncing) {
+    return;
+  }
+  pollTimer = setTimeout(() => {
+    if (document.visibilityState === "hidden" && !isSyncing) return;
+    loadFeed();
+  }, isSyncing ? 2000 : 60000);
 }
 
 function showError(msg) {
@@ -661,15 +673,28 @@ function appendNextLazyBatch() {
     sentinel.classList.add("hidden");
     disconnectLazyObserver();
   }
+  syncReadMoreButtons(root);
+}
+
+function syncReadMoreButtons(scopeEl) {
+  if (!scopeEl) return;
+  requestAnimationFrame(() => {
+    scopeEl.querySelectorAll("[data-read-more]").forEach((btn) => {
+      const p = btn.previousElementSibling;
+      if (!p || !p.classList.contains("clamp-2")) return;
+      const isOverflowing = p.scrollHeight > p.clientHeight + 2;
+      btn.classList.toggle("hidden", !isOverflowing);
+    });
+  });
 }
 
 function renderClampedText(text, className = "") {
   const s = String(text || "");
   const cls = className ? `${className} clamp-2` : "clamp-2";
-  if (s.length <= 145) {
+  if (s.length <= 100) {
     return `<p${className ? ` class="${className}"` : ""}>${esc(s)}</p>`;
   }
-  return `<p class="${cls}">${esc(s)}</p><button type="button" class="btn-link read-more-btn" data-read-more="1">Read more</button>`;
+  return `<p class="${cls}">${esc(s)}</p><button type="button" class="btn-link read-more-btn hidden" data-read-more="1">Read more</button>`;
 }
 
 function renderGameUpdateRow(c) {
@@ -927,6 +952,7 @@ function renderNewsCard(c) {
         }</button>`
       : "";
 
+  const totalFiles = typeof c.files_count === "number" ? c.files_count : (c.files ? c.files.length : 0);
   const filesHtml =
     c.files && c.files.length
       ? `<ul class="tech-files">
@@ -937,7 +963,7 @@ function renderNewsCard(c) {
                 `<li><span>${esc(f.filename)}</span><span><span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span></span></li>`
             )
             .join("")}
-          ${c.files.length > 20 ? `<li class="muted">…and ${c.files.length - 20} more files</li>` : ""}
+          ${totalFiles > 20 ? `<li class="muted">…and ${totalFiles - 20} more files</li>` : ""}
         </ul>`
       : `<div class="muted">No file diff cached yet.</div>`;
 
@@ -972,7 +998,7 @@ function renderNewsCard(c) {
 
       <div class="card-actions">
         <button class="btn-link" data-toggle-tech="${esc(c.sha)}">
-          Technical details (${c.files ? c.files.length : 0} files)
+          Technical details (${totalFiles} file${totalFiles === 1 ? "" : "s"})
         </button>
         <div class="card-actions-right">
           <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -1101,6 +1127,7 @@ function wireEvents() {
             }
           `;
           target.textContent = `All-time (${list.length})`;
+          syncReadMoreButtons(body);
         })
         .catch((err) => {
           body.innerHTML = `<div class="muted">Could not load history: ${esc(err.message)}</div>`;
@@ -1118,6 +1145,7 @@ function wireEvents() {
         target.textContent = isHidden
           ? `▾ Show ${count} more update${count === 1 ? "" : "s"}`
           : "▴ Show fewer updates";
+        if (!isHidden) syncReadMoreButtons(extraList);
       }
       return;
     }
@@ -1348,6 +1376,14 @@ function wireEvents() {
     });
   });
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    loadFeed();
+  } else {
+    clearTimeout(pollTimer);
+  }
+});
 
 (async function init() {
   wireEvents();
