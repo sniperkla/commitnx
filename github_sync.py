@@ -5,7 +5,10 @@ import json
 import re
 import subprocess
 import sys
+import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
@@ -13,6 +16,9 @@ import analyzer
 import db
 
 USER_AGENT = "NXNative-Commit-News/1.2"
+_history_lock = threading.Lock()
+_history_cache: dict[str, tuple[float, list[dict]]] = {}
+HISTORY_CACHE_TTL_SEC = 15 * 60
 
 
 def _http_get(url: str, token: str = "", timeout: int = 12) -> tuple[bytes, dict]:
@@ -363,3 +369,64 @@ def sync_commits(per_page: int = 30, notify: bool = False) -> dict:
         "last_sync": now_iso,
         "rate_limit_remaining": db.get_settings().get("rate_limit_remaining", ""),
     }
+
+
+def fetch_game_history(title_id: str, limit: int = 30) -> dict:
+    """Fetch all-time commit history for a single game folder via 1 lightweight GitHub API call."""
+    tid = (title_id or "").strip().upper()
+    if not analyzer.TITLE_ID_RE.fullmatch(tid):
+        return {"ok": False, "error": "Invalid Title ID.", "commits": []}
+
+    now = time.time()
+    with _history_lock:
+        cached = _history_cache.get(tid)
+        if cached and (now - cached[0]) < HISTORY_CACHE_TTL_SEC:
+            return {"ok": True, "title_id": tid, "commits": cached[1], "cached": True}
+
+    settings = db.get_settings()
+    repo = settings.get("repo", "seedds/nxnative").strip()
+    branch = settings.get("branch", "main").strip()
+    token = settings.get("github_token", "").strip()
+
+    params = urllib.parse.urlencode({
+        "sha": branch,
+        "path": f"dm/games/{tid}",
+        "per_page": str(max(1, min(limit, 50))),
+    })
+    url = f"https://api.github.com/repos/{repo}/commits?{params}"
+    try:
+        raw, headers = _http_get(url, token=token, timeout=12)
+        _record_rate_limit(headers)
+        items = json.loads(raw.decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        msg = "GitHub API rate limit reached (60/hr without token)." if e.code == 403 else f"GitHub API HTTP {e.code}"
+        return {"ok": False, "error": msg, "commits": []}
+    except Exception as e:
+        return {"ok": False, "error": str(e), "commits": []}
+
+    commits: list[dict] = []
+    for item in items if isinstance(items, list) else []:
+        sha = item.get("sha", "")
+        if not sha:
+            continue
+        commit_obj = item.get("commit") or {}
+        full_msg = commit_obj.get("message") or ""
+        lines = full_msg.splitlines()
+        subject = lines[0].strip() if lines else "(no message)"
+        body = "\n".join(lines[1:]).strip() if len(lines) > 1 else ""
+        author_info = item.get("author") or {}
+        commit_author = commit_obj.get("author") or {}
+        commits.append({
+            "sha": sha,
+            "short_sha": sha[:7],
+            "author": author_info.get("login") or commit_author.get("name") or "unknown",
+            "date": commit_author.get("date") or "",
+            "subject": subject,
+            "summary": body[:320] if body else subject,
+            "html_url": item.get("html_url") or f"https://github.com/{repo}/commit/{sha}",
+            "affected_games": [],
+        })
+
+    with _history_lock:
+        _history_cache[tid] = (now, commits)
+    return {"ok": True, "title_id": tid, "commits": commits, "cached": False}

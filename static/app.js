@@ -566,17 +566,18 @@ function renderMainContent() {
     return;
   }
 
+  if (state.tab === "games") {
+    renderByGameView(container);
+    return;
+  }
+
   const commits = getFilteredCommits();
   if (!commits.length) {
     container.innerHTML = `<div class="empty-card">No matching updates right now.</div>`;
     return;
   }
 
-  if (state.tab === "games") {
-    renderByGameView(container, commits);
-  } else {
-    renderFeedView(container, commits);
-  }
+  renderFeedView(container, commits);
 }
 
 function initLazyContainer(container, mode, items) {
@@ -695,18 +696,40 @@ function renderGameGroupCard(grp) {
   const visible = grp.commits.slice(0, GAME_CARD_VISIBLE_UPDATES);
   const extra = grp.commits.slice(GAME_CARD_VISIBLE_UPDATES, 25);
   const extraCount = extra.length;
+  const hasTid = /^[0-9A-Fa-f]{16}$/.test(grp.title_id || "");
+
+  const bodyHtml = totalUpdates
+    ? `<ul class="game-update-list">
+         ${visible.map(renderGameUpdateRow).join("")}
+       </ul>
+       ${
+         extraCount > 0
+           ? `<ul class="game-update-list game-update-extra hidden">
+                ${extra.map(renderGameUpdateRow).join("")}
+              </ul>
+              <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extraCount}">
+                ▾ Show ${extraCount} more update${extraCount === 1 ? "" : "s"}
+              </button>`
+           : ""
+       }`
+    : `<div class="muted">No updates in the recent feed — click <strong>All-time history</strong> to load past commits from GitHub.</div>`;
 
   return `
-    <section class="game-group-card">
+    <section class="game-group-card" data-game-tid="${esc(grp.title_id)}">
       <div class="game-group-header">
         <div class="game-group-title">
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
           <h3>${esc(grp.name)}</h3>
           <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
           ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
-          <span class="pill pill-cat">${totalUpdates} update${totalUpdates === 1 ? "" : "s"}</span>
+          <span class="pill pill-cat">${totalUpdates} recent</span>
         </div>
         <div class="game-group-actions">
+          ${
+            hasTid
+              ? `<button type="button" class="btn btn-sm btn-ghost" data-load-history="${esc(grp.title_id)}">All-time history</button>`
+              : ""
+          }
           <button
             class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}"
             data-quick-track="${esc(grp.name)}"
@@ -723,57 +746,85 @@ function renderGameGroupCard(grp) {
         </div>
       </div>
       <div class="game-group-body">
-        <ul class="game-update-list">
-          ${visible.map(renderGameUpdateRow).join("")}
-        </ul>
-        ${
-          extraCount > 0
-            ? `<ul class="game-update-list game-update-extra hidden">
-                 ${extra.map(renderGameUpdateRow).join("")}
-               </ul>
-               <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extraCount}">
-                 ▾ Show ${extraCount} more update${extraCount === 1 ? "" : "s"}
-               </button>`
-            : ""
-        }
+        ${bodyHtml}
       </div>
     </section>
   `;
 }
 
-function renderByGameView(container, commits) {
+function renderByGameView(container) {
+  const q = state.search.trim().toLowerCase();
+  const sg = state.selectedGame.trim().toLowerCase();
   const byGame = new Map();
-  for (const c of commits) {
+
+  for (const c of state.commits) {
+    if (state.unreadOnly && c.is_read) continue;
     for (const g of c.affected_games || []) {
-      const key = g.name;
+      const key = (g.title_id || g.name).toUpperCase();
       if (!byGame.has(key)) {
         byGame.set(key, {
           name: g.name,
           title_id: g.title_id || "",
           platform: g.platform || "Switch",
           commits: [],
+          seenShas: new Set(),
           hasUnread: false,
         });
       }
       const entry = byGame.get(key);
-      entry.commits.push(c);
-      if (!c.is_read) entry.hasUnread = true;
+      if (!entry.seenShas.has(c.sha)) {
+        entry.seenShas.add(c.sha);
+        entry.commits.push(c);
+        if (!c.is_read) entry.hasUnread = true;
+      }
     }
   }
 
-  const groups = [...byGame.values()].sort((a, b) => {
+  // When searching, also include matching games from the full 1,000+ game registry
+  if (q || sg) {
+    const term = q || sg;
+    for (const g of state.knownGames) {
+      const key = (g.title_id || g.name).toUpperCase();
+      if (byGame.has(key)) continue;
+      const hay = `${g.name} ${g.title_id || ""}`.toLowerCase();
+      if (hay.includes(term)) {
+        byGame.set(key, {
+          name: g.name,
+          title_id: g.title_id || "",
+          platform: g.platform || "Switch",
+          commits: [],
+          seenShas: new Set(),
+          hasUnread: false,
+        });
+      }
+    }
+  }
+
+  let groups = [...byGame.values()];
+  if (sg) {
+    groups = groups.filter((g) => `${g.name} ${g.title_id}`.toLowerCase().includes(sg));
+  }
+  if (q) {
+    groups = groups.filter((g) => `${g.name} ${g.title_id}`.toLowerCase().includes(q));
+  }
+
+  groups.sort((a, b) => {
     const aTracked = isGameTracked(a.name, a.title_id) ? 0 : 1;
     const bTracked = isGameTracked(b.name, b.title_id) ? 0 : 1;
     if (aTracked !== bTracked) return aTracked - bTracked;
+    const aHas = a.commits.length > 0 ? 0 : 1;
+    const bHas = b.commits.length > 0 ? 0 : 1;
+    if (aHas !== bHas) return aHas - bHas;
     if (a.hasUnread !== b.hasUnread) return a.hasUnread ? -1 : 1;
     const aNamed = a.name.startsWith("Title ") ? 1 : 0;
     const bNamed = b.name.startsWith("Title ") ? 1 : 0;
     if (aNamed !== bNamed) return aNamed - bNamed;
-    return b.commits.length - a.commits.length;
+    if (b.commits.length !== a.commits.length) return b.commits.length - a.commits.length;
+    return a.name.localeCompare(b.name);
   });
 
   if (!groups.length) {
-    container.innerHTML = `<div class="empty-card">No game-specific commits in the recent feed — check <strong>Shader &amp; Core</strong> for global engine updates.</div>`;
+    container.innerHTML = `<div class="empty-card">No matching games found.</div>`;
     return;
   }
 
@@ -1014,6 +1065,48 @@ function wireEvents() {
         const collapsed = card.classList.toggle("is-collapsed");
         target.textContent = collapsed ? "▸ Expand" : "▾ Collapse";
       }
+      return;
+    }
+    if (target.dataset.loadHistory) {
+      const tid = target.dataset.loadHistory;
+      const card = target.closest(".game-group-card");
+      const body = card ? card.querySelector(".game-group-body") : null;
+      if (!body) return;
+      card.classList.remove("is-collapsed");
+      target.disabled = true;
+      target.textContent = "Loading…";
+      apiGet(`/api/game-history/${encodeURIComponent(tid)}`)
+        .then((res) => {
+          const list = res.commits || [];
+          if (!list.length) {
+            body.innerHTML = `<div class="muted">No commits found in GitHub history for this game.</div>`;
+            target.textContent = "0 commits";
+            return;
+          }
+          const visible = list.slice(0, GAME_CARD_VISIBLE_UPDATES);
+          const extra = list.slice(GAME_CARD_VISIBLE_UPDATES);
+          body.innerHTML = `
+            <ul class="game-update-list">
+              ${visible.map(renderGameUpdateRow).join("")}
+            </ul>
+            ${
+              extra.length > 0
+                ? `<ul class="game-update-list game-update-extra hidden">
+                     ${extra.map(renderGameUpdateRow).join("")}
+                   </ul>
+                   <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extra.length}">
+                     ▾ Show ${extra.length} more update${extra.length === 1 ? "" : "s"}
+                   </button>`
+                : ""
+            }
+          `;
+          target.textContent = `All-time (${list.length})`;
+        })
+        .catch((err) => {
+          body.innerHTML = `<div class="muted">Could not load history: ${esc(err.message)}</div>`;
+          target.disabled = false;
+          target.textContent = "All-time history";
+        });
       return;
     }
     if (target.dataset.toggleGameMore) {

@@ -365,6 +365,12 @@ class NewsHandler(BaseHTTPRequestHandler):
             self._send_json({"games": games})
             return
 
+        if path.startswith("/api/game-history/"):
+            tid = path[len("/api/game-history/"):].strip()
+            res = github_sync.fetch_game_history(tid, limit=30)
+            self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
         if path == "/api/watchlist":
             sess = self._get_current_session()
             self._send_json({"watchlist": db.get_watchlist(sess["user_id"] if sess else None)})
