@@ -47,7 +47,10 @@ _index_loaded = False
 _index_warming = False
 
 # Limit concurrent external fallback lookups so bursts don't stall threads
-_fetch_sem = threading.Semaphore(4)
+_fetch_sem = threading.Semaphore(8)
+_inflight_guard = threading.Lock()
+_inflight_locks: dict[str, threading.Lock] = {}
+MISS_VERSION = "v2"
 
 _SWITCH1_PALETTES = [
     ("#0071e3", "#0284c7"),
@@ -200,6 +203,10 @@ def _is_recent_miss(tid: str) -> bool:
     if not os.path.isfile(p):
         return False
     try:
+        with open(p, "r", encoding="utf-8") as f:
+            content = f.read().strip()
+        if not content.startswith(f"{MISS_VERSION}:"):
+            return False
         return (time.time() - os.path.getmtime(p)) < MISS_TTL_SEC
     except OSError:
         return False
@@ -209,7 +216,7 @@ def _mark_miss(tid: str) -> None:
     p = os.path.join(_icons_dir(), f"{tid}.miss")
     try:
         with open(p, "w", encoding="utf-8") as f:
-            f.write(str(int(time.time())))
+            f.write(f"{MISS_VERSION}:{int(time.time())}")
     except OSError:
         pass
 
@@ -281,9 +288,10 @@ def _lookup_wiki_thumb_url(game_name: str) -> str:
             "action": "query",
             "generator": "search",
             "gsrsearch": f"{query} video game",
-            "gsrlimit": "2",
+            "gsrlimit": "3",
             "prop": "pageimages",
             "piprop": "thumbnail",
+            "pilicense": "any",
             "pithumbsize": "320",
             "format": "json",
         })
@@ -349,40 +357,48 @@ def get_game_icon(title_id: str, game_name: str = "") -> tuple[bytes, str, int]:
 
     warm_index_async()
 
-    if not _is_recent_miss(tid) and _fetch_sem.acquire(blocking=False):
-        try:
-            with _index_lock:
-                icon_url = _icon_index.get(tid, "")
+    with _inflight_guard:
+        tid_lock = _inflight_locks.setdefault(tid, threading.Lock())
 
-            # 1) Exact Nintendo eShop icon (Switch 1)
-            if icon_url:
-                dl = _download_allowed_image(icon_url)
-                if dl:
-                    _save_cached_icon(tid, dl[0], dl[1])
-                    return (dl[0], dl[2], 604800)
+    with tid_lock:
+        # Re-check disk cache in case a parallel request for the same game just saved it
+        cached = _read_cached_icon(tid)
+        if cached:
+            return (cached[0], cached[1], 604800)
 
-            # 2) Steam Store artwork fallback (works for Switch 2 & Switch 1 multiplatform)
-            steam_url = _lookup_steam_icon_url(game_name)
-            if steam_url:
-                dl = _download_allowed_image(steam_url)
-                if dl:
-                    _save_cached_icon(tid, dl[0], dl[1])
-                    return (dl[0], dl[2], 604800)
+        if not _is_recent_miss(tid) and _fetch_sem.acquire(timeout=12):
+            try:
+                with _index_lock:
+                    icon_url = _icon_index.get(tid, "")
 
-            # 3) Wikipedia cover thumbnail fallback (Nintendo Switch 2/1 exclusives)
-            wiki_url = _lookup_wiki_thumb_url(game_name)
-            if wiki_url:
-                dl = _download_allowed_image(wiki_url)
-                if dl:
-                    _save_cached_icon(tid, dl[0], dl[1])
-                    return (dl[0], dl[2], 604800)
+                # 1) Exact Nintendo eShop icon (Switch 1)
+                if icon_url:
+                    dl = _download_allowed_image(icon_url)
+                    if dl:
+                        _save_cached_icon(tid, dl[0], dl[1])
+                        return (dl[0], dl[2], 604800)
 
-            # Only mark miss if TitleDB finished loading (otherwise retry once ready)
-            with _index_lock:
-                ready = _index_loaded
-            if ready:
-                _mark_miss(tid)
-        finally:
-            _fetch_sem.release()
+                # 2) Steam Store artwork fallback (works for Switch 2 & Switch 1 multiplatform)
+                steam_url = _lookup_steam_icon_url(game_name)
+                if steam_url:
+                    dl = _download_allowed_image(steam_url)
+                    if dl:
+                        _save_cached_icon(tid, dl[0], dl[1])
+                        return (dl[0], dl[2], 604800)
+
+                # 3) Wikipedia cover art fallback (Nintendo Switch 2/1 exclusives)
+                wiki_url = _lookup_wiki_thumb_url(game_name)
+                if wiki_url:
+                    dl = _download_allowed_image(wiki_url)
+                    if dl:
+                        _save_cached_icon(tid, dl[0], dl[1])
+                        return (dl[0], dl[2], 604800)
+
+                with _index_lock:
+                    ready = _index_loaded
+                if ready:
+                    _mark_miss(tid)
+            finally:
+                _fetch_sem.release()
 
     return (render_monogram_svg(tid, game_name), "image/svg+xml; charset=utf-8", 60)
