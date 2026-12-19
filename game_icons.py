@@ -47,6 +47,15 @@ _icon_index: dict[str, str] = {}
 _index_loaded = False
 _index_warming = False
 
+_known_tids_lock = threading.Lock()
+_known_tids_cache: set[str] = set()
+_known_tids_ts: float = 0.0
+
+_ENTRY_BOUNDARY_RE = re.compile(r'^\s{1,4}(?:"[^"]+"\s*:\s*\{|\},?)\s*$')
+_ID_LINE_RE = re.compile(r'"id"\s*:\s*"([0-9A-Fa-f]{16})"')
+_ICON_LINE_RE = re.compile(r'"iconUrl"\s*:\s*"(https://[^"]+)"')
+_BANNER_LINE_RE = re.compile(r'"bannerUrl"\s*:\s*"(https://[^"]+)"')
+
 # Limit concurrent external fallback lookups so bursts don't stall threads
 _fetch_sem = threading.Semaphore(8)
 _inflight_guard = threading.Lock()
@@ -119,6 +128,7 @@ def _is_allowed_icon_url(url: str) -> bool:
 
 
 def _refresh_titledb_index() -> None:
+    """Stream US.en.json line-by-line (~2 MB peak RAM instead of ~300 MB json.loads)."""
     global _icon_index, _index_loaded, _index_warming
     try:
         print("Warming TitleDB icon index…", flush=True)
@@ -126,18 +136,38 @@ def _refresh_titledb_index() -> None:
             TITLEDB_URL,
             headers={"User-Agent": "NXNativeNews/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            raw = resp.read()
-        parsed = json.loads(raw.decode("utf-8", errors="replace"))
         compact: dict[str, str] = {}
-        if isinstance(parsed, dict):
-            for entry in parsed.values():
-                if not isinstance(entry, dict):
+        cur_id = ""
+        cur_icon = ""
+        cur_banner = ""
+
+        def _flush() -> None:
+            nonlocal cur_id, cur_icon, cur_banner
+            if cur_id:
+                url = cur_icon or cur_banner
+                if url and _is_allowed_icon_url(url):
+                    compact[cur_id] = url
+            cur_id = cur_icon = cur_banner = ""
+
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="replace")
+                if _ENTRY_BOUNDARY_RE.match(line):
+                    _flush()
                     continue
-                tid = str(entry.get("id") or "").strip().upper()
-                icon_url = str(entry.get("iconUrl") or entry.get("bannerUrl") or "").strip()
-                if TITLE_ID_RE.fullmatch(tid) and _is_allowed_icon_url(icon_url):
-                    compact[tid] = icon_url
+                if '"id"' in line:
+                    m = _ID_LINE_RE.search(line)
+                    if m:
+                        cur_id = m.group(1).upper()
+                elif '"iconUrl"' in line:
+                    m = _ICON_LINE_RE.search(line)
+                    if m:
+                        cur_icon = m.group(1).replace("\\/", "/")
+                elif '"bannerUrl"' in line:
+                    m = _BANNER_LINE_RE.search(line)
+                    if m:
+                        cur_banner = m.group(1).replace("\\/", "/")
+        _flush()
         if compact:
             tmp = _index_path() + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -147,7 +177,6 @@ def _refresh_titledb_index() -> None:
                 _icon_index = compact
                 _index_loaded = True
             print(f"TitleDB icon index ready: {len(compact)} titles", flush=True)
-        del parsed, raw
     except Exception as exc:
         print(f"TitleDB icon index skipped: {exc}", flush=True)
     finally:
@@ -348,6 +377,22 @@ def render_monogram_svg(tid: str, game_name: str = "") -> bytes:
     return svg.encode("utf-8")
 
 
+def _is_known_title_id(tid: str) -> bool:
+    global _known_tids_cache, _known_tids_ts
+    now = time.time()
+    with _known_tids_lock:
+        if _known_tids_cache and (now - _known_tids_ts) < 60:
+            return tid in _known_tids_cache
+    known = db.get_all_games()
+    if not known:
+        return True
+    tids = set(known.keys())
+    with _known_tids_lock:
+        _known_tids_cache = tids
+        _known_tids_ts = now
+    return tid in tids
+
+
 def get_game_icon(title_id: str, game_name: str = "") -> tuple[bytes, str, int]:
     """Return (bytes, content_type, cache_max_age_sec) for a game Title ID."""
     tid = (title_id or "").strip().upper()
@@ -359,8 +404,7 @@ def get_game_icon(title_id: str, game_name: str = "") -> tuple[bytes, str, int]:
         return (cached[0], cached[1], 604800)
 
     # Prevent bots from triggering external fetches for unknown/random Title IDs
-    known = db.get_all_games()
-    if known and tid not in known:
+    if not _is_known_title_id(tid):
         return (render_monogram_svg(tid, game_name), "image/svg+xml; charset=utf-8", 3600)
 
     warm_index_async()
