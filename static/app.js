@@ -39,6 +39,17 @@ let pollTimer = null;
 let commitMap = new Map();
 const $ = (id) => document.getElementById(id);
 
+const ICO = {
+  check: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  x: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  plus: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  chevDown: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+  chevUp: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>',
+  chevLeft: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
+  chevRight: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
+  ext: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+};
+
 function esc(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -396,7 +407,7 @@ function renderHero() {
     const names = [...new Set(d.watchlist_hits.map((h) => h.game))];
     alertEl.innerHTML = `
       <span>New update for your tracked game${names.length === 1 ? "" : "s"}: <strong>${esc(names.join(", "))}</strong></span>
-      <button class="btn-link" id="jumpWatchlistBtn">View →</button>
+      <button class="btn-link" id="jumpWatchlistBtn"><span>View</span>${ICO.chevRight}</button>
     `;
     alertEl.classList.remove("hidden");
     $("jumpWatchlistBtn").addEventListener("click", () => switchTab("watchlist"));
@@ -447,7 +458,7 @@ function renderTrackedPills() {
             <span>${esc(w.label)}</span>
             ${newHits > 0 ? `<span class="pill pill-new">${newHits} new</span>` : ""}
           </button>
-          <button class="chip-del" data-del-watch="${w.id}" title="Remove">✕</button>
+          <button class="chip-del" data-del-watch="${w.id}" title="Remove" aria-label="Remove">${ICO.x}</button>
         </span>
       `;
     })
@@ -524,7 +535,7 @@ function renderPickerResults() {
         <button type="button" class="picker-item" data-pick-name="${esc(g.name)}" data-pick-tid="${esc(g.title_id)}">
           ${gameIconImg(g.name, g.title_id, "game-ico-md")}
           <div class="picker-item-info">
-            <span class="picker-item-name">${esc(g.name)} ${tracked ? "✓" : ""}</span>
+            <span class="picker-item-name">${esc(g.name)} ${tracked ? ICO.check : ""}</span>
             <span class="picker-item-meta">
               <span class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(g.platform)}</span>
               <span>${esc(g.title_id)}</span>
@@ -674,7 +685,7 @@ function renderPaginationBar(page, totalPages, total, startIdx, endIdx, noun) {
   const pageBtns =
     totalPages > 1
       ? `<div class="pagination-pages">
-          <button type="button" class="page-btn" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>← Prev</button>
+          <button type="button" class="page-btn" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>${ICO.chevLeft}<span>Prev</span></button>
           ${buildPageNumbers(page, totalPages)
             .map((p) =>
               p === "..."
@@ -684,7 +695,7 @@ function renderPaginationBar(page, totalPages, total, startIdx, endIdx, noun) {
                   }>${p}</button>`
             )
             .join("")}
-          <button type="button" class="page-btn" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}>Next →</button>
+          <button type="button" class="page-btn" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}><span>Next</span>${ICO.chevRight}</button>
         </div>`
       : "";
 
@@ -795,7 +806,7 @@ function renderGameGroupCard(grp) {
                 ${extra.map(renderGameUpdateRow).join("")}
               </ul>
               <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extraCount}">
-                ▾ Show ${extraCount} more update${extraCount === 1 ? "" : "s"}
+                ${ICO.chevDown}<span>Show ${extraCount} more update${extraCount === 1 ? "" : "s"}</span>
               </button>`
            : ""
        }`
@@ -822,14 +833,14 @@ function renderGameGroupCard(grp) {
             data-quick-track="${esc(grp.name)}"
             data-quick-tid="${esc(grp.title_id)}"
           >
-            ${tracked ? "✓ Tracking" : "+ Track Game"}
+            ${tracked ? `${ICO.check}<span>Tracking</span>` : `${ICO.plus}<span>Track Game</span>`}
           </button>
           <button
             type="button"
             class="btn btn-sm btn-ghost"
             data-toggle-game-card="1"
             title="Collapse or expand this game"
-          >▾ Collapse</button>
+          >${ICO.chevDown}<span>Collapse</span></button>
         </div>
       </div>
       <div class="game-group-body">
@@ -1063,7 +1074,7 @@ function renderNewsCard(c) {
           Technical details (${totalFiles} file${totalFiles === 1 ? "" : "s"})
         </button>
         <div class="card-actions-right">
-          <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer"><span>GitHub</span>${ICO.ext}</a>
           ${readBtn}
         </div>
       </div>
@@ -1160,7 +1171,7 @@ function wireEvents() {
       const card = target.closest(".game-group-card");
       if (card) {
         const collapsed = card.classList.toggle("is-collapsed");
-        target.textContent = collapsed ? "▸ Expand" : "▾ Collapse";
+        target.innerHTML = collapsed ? `${ICO.chevRight}<span>Expand</span>` : `${ICO.chevDown}<span>Collapse</span>`;
       }
       return;
     }
@@ -1193,7 +1204,7 @@ function wireEvents() {
                      ${extra.map(renderGameUpdateRow).join("")}
                    </ul>
                    <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extra.length}">
-                     ▾ Show ${extra.length} more update${extra.length === 1 ? "" : "s"}
+                     ${ICO.chevDown}<span>Show ${extra.length} more update${extra.length === 1 ? "" : "s"}</span>
                    </button>`
                 : ""
             }
@@ -1214,9 +1225,9 @@ function wireEvents() {
       if (extraList) {
         const count = Number(target.dataset.toggleGameMore) || 0;
         const isHidden = extraList.classList.toggle("hidden");
-        target.textContent = isHidden
-          ? `▾ Show ${count} more update${count === 1 ? "" : "s"}`
-          : "▴ Show fewer updates";
+        target.innerHTML = isHidden
+          ? `${ICO.chevDown}<span>Show ${count} more update${count === 1 ? "" : "s"}</span>`
+          : `${ICO.chevUp}<span>Show fewer updates</span>`;
         if (!isHidden) syncReadMoreButtons(extraList);
       }
       return;
@@ -1369,7 +1380,7 @@ function wireEvents() {
       const tg = state.telegram || {};
       const isAdmin = state.auth.role === "admin";
 
-      $("encBadge").textContent = `🔒 ${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
+      $("encBadgeText").textContent = `${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
       $("setTgEnabled").checked = Boolean(tg.enabled);
       $("setTgMode").value = tg.mode || "priority";
       $("setTgToken").value = "";
@@ -1411,7 +1422,9 @@ function wireEvents() {
       bot_token: tgToken ? tgToken : "__KEEP__",
       chat_id: tgChat ? tgChat : "__KEEP__",
     });
-    $("testTgStatus").textContent = res.ok ? "✓ Test alert sent!" : `✗ ${res.message || res.error}`;
+    $("testTgStatus").innerHTML = res.ok
+      ? `${ICO.check} <span>Test alert sent</span>`
+      : `${ICO.x} <span>${esc(res.message || res.error)}</span>`;
   });
 
   $("settingsForm").addEventListener("submit", async (e) => {

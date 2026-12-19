@@ -160,6 +160,15 @@ body {
   font-weight: 600;
   cursor: pointer;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ui-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
 }
 
 /* Hero 3-card summary */
@@ -1028,13 +1037,15 @@ body {
 .modal-header h3 { margin: 0; font-size: 16px; }
 
 .enc-badge {
-  display: inline-block;
-  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--green);
   background: var(--green-soft);
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
 }
 
