@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="nxBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e60012" />
+      <stop offset="52%" stop-color="#7c2ae8" />
+      <stop offset="100%" stop-color="#0071e3" />
+    </linearGradient>
+    <linearGradient id="nxShine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26" />
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle base -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#nxBg)" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#nxShine)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Centered geometric N (x: 11.0 -> 30.0, y: 21 -> 45) -->
+  <path
+    d="M11 45V21H16.2L25.0 35.2V21H30.0V45H24.8L16.0 30.8V45H11Z"
+    fill="#ffffff"
+  />
+
+  <!-- Centered geometric X (x: 33.4 -> 53.0, y: 21 -> 45) -->
+  <path
+    d="M33.6 21H39.4L43.2 28.4L47.0 21H52.8L46.1 32.8L53.0 45H47.1L43.2 37.3L39.3 45H33.4L40.3 32.8L33.6 21Z"
+    fill="#ffffff"
+  />
+
+  <!-- Live commit pulse dot (top-right, clear of X) -->
+  <circle cx="52" cy="11.5" r="4.3" fill="#4ade80" stroke="#ffffff" stroke-width="1.8" />
+</svg>

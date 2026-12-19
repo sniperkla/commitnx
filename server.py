@@ -261,7 +261,10 @@ class NewsHandler(BaseHTTPRequestHandler):
             data = f.read()
         self.send_response(200)
         self._send_security_headers()
-        self.send_header("Content-Type", f"{ctype or 'application/octet-stream'}; charset=utf-8")
+        ctype = ctype or "application/octet-stream"
+        if ctype.startswith("text/") or ctype in ("application/javascript", "application/json", "image/svg+xml"):
+            ctype = f"{ctype}; charset=utf-8"
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-cache, must-revalidate")
         self.end_headers()
