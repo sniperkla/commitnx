@@ -26,6 +26,7 @@ const state = {
     role: "",
     csrf_token: "",
   },
+  loaded: false,
   syncing: false,
   lastSyncResult: null,
 };
@@ -185,9 +186,37 @@ async function loadGamesRegistry() {
 
 let lastGamesSyncSeen = "";
 
+function renderFeedSkeleton(count = 4) {
+  const card = `
+    <div class="skel-card">
+      <div class="skel-top">
+        <div class="skel-pills"><span class="skel skel-pill skel-pill-sm"></span><span class="skel skel-pill"></span><span class="skel skel-pill"></span></div>
+        <span class="skel skel-time"></span>
+      </div>
+      <div class="skel-body">
+        <span class="skel skel-art"></span>
+        <div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div>
+      </div>
+      <div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div>
+    </div>
+  `;
+  return Array.from({ length: count }, () => card).join("");
+}
+
+function renderHistorySkeleton(count = 3) {
+  const row = `<li class="skel-row"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></li>`;
+  return `<ul class="game-update-list">${Array.from({ length: count }, () => row).join("")}</ul>`;
+}
+
+function renderPickerSkeleton(count = 6) {
+  const item = `<div class="skel-picker-item"><span class="skel skel-picker-ico"></span><div class="skel-lines"><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div>`;
+  return Array.from({ length: count }, () => item).join("");
+}
+
 async function loadFeed() {
   try {
     const data = await apiGet("/api/feed");
+    state.loaded = true;
     state.commits = data.commits || [];
     commitMap = new Map(state.commits.map((c) => [c.sha, c]));
     state.watchlist = data.watchlist || [];
@@ -207,6 +236,10 @@ async function loadFeed() {
     renderAll();
     scheduleNextPoll(state.syncing);
   } catch (err) {
+    if (!state.loaded) {
+      state.loaded = true;
+      renderAll();
+    }
     showError(`Could not load updates: ${err.message}`);
     scheduleNextPoll(false);
   }
@@ -469,7 +502,7 @@ function renderPickerResults() {
            <span class="picker-item-name">+ Track "${esc($("pickerInput").value.trim())}"</span>
            <span class="picker-item-meta">Custom game name</span>
          </button>`
-      : `<div class="muted">Loading game list…</div>`;
+      : renderPickerSkeleton(6);
     const customBtn = $("addCustomGameBtn");
     if (customBtn) {
       customBtn.addEventListener("click", async () => {
@@ -589,6 +622,13 @@ function getFilteredCommits() {
 function renderMainContent() {
   $("watchlistSubbar").classList.toggle("hidden", state.tab !== "watchlist");
   const container = $("mainContent");
+
+  if (!state.loaded || (state.syncing && !state.commits.length)) {
+    container.setAttribute("aria-busy", "true");
+    container.innerHTML = renderFeedSkeleton(4);
+    return;
+  }
+  container.removeAttribute("aria-busy");
 
   if (state.tab === "watchlist" && !state.watchlist.length) {
     container.innerHTML = `
@@ -1132,6 +1172,7 @@ function wireEvents() {
       card.classList.remove("is-collapsed");
       target.disabled = true;
       target.textContent = "Loading…";
+      body.innerHTML = renderHistorySkeleton(3);
       apiGet(`/api/game-history/${encodeURIComponent(tid)}`)
         .then((res) => {
           const list = res.commits || [];
@@ -1429,6 +1470,5 @@ document.addEventListener("visibilitychange", () => {
 
 (async function init() {
   wireEvents();
-  await loadGamesRegistry();
-  await loadFeed();
+  await Promise.all([loadGamesRegistry(), loadFeed()]);
 })();

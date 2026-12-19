@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=11" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
 </head>
 <body>
   <div class="page">
@@ -43,20 +43,20 @@
       <div class="hero-cards">
         <div class="hero-stat" id="statUnreadCard">
           <span class="stat-label">New Commits</span>
-          <strong class="stat-value" id="statUnread">0</strong>
-          <span class="stat-sub" id="statUnreadSub">Since last check</span>
+          <strong class="stat-value" id="statUnread"><span class="skel skel-stat"></span></strong>
+          <span class="stat-sub" id="statUnreadSub">Loading…</span>
         </div>
 
         <div class="hero-stat" id="statGamesCard">
           <span class="stat-label">Games Updated</span>
-          <strong class="stat-value" id="statGames">0</strong>
-          <span class="stat-sub" id="statGamesSub">Direct game fixes</span>
+          <strong class="stat-value" id="statGames"><span class="skel skel-stat"></span></strong>
+          <span class="stat-sub" id="statGamesSub">Loading…</span>
         </div>
 
         <div class="hero-stat" id="statShaderCard">
           <span class="stat-label">Shader Rebuild?</span>
-          <strong class="stat-value" id="statShader">No</strong>
-          <span class="stat-sub" id="statShaderSub">Fast update</span>
+          <strong class="stat-value" id="statShader"><span class="skel skel-stat"></span></strong>
+          <span class="stat-sub" id="statShaderSub">Checking…</span>
         </div>
       </div>
 
@@ -124,8 +124,11 @@
       </label>
     </div>
 
-    <main id="mainContent">
-      <div class="empty-card">Loading nxnative news…</div>
+    <main id="mainContent" aria-busy="true">
+      <div class="skel-card"><div class="skel-top"><div class="skel-pills"><span class="skel skel-pill skel-pill-sm"></span><span class="skel skel-pill"></span><span class="skel skel-pill"></span></div><span class="skel skel-time"></span></div><div class="skel-body"><span class="skel skel-art"></span><div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div><div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div></div>
+      <div class="skel-card"><div class="skel-top"><div class="skel-pills"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div><span class="skel skel-time"></span></div><div class="skel-body"><span class="skel skel-art"></span><div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div><div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div></div>
+      <div class="skel-card"><div class="skel-top"><div class="skel-pills"><span class="skel skel-pill"></span><span class="skel skel-pill"></span></div><span class="skel skel-time"></span></div><div class="skel-body"><span class="skel skel-art"></span><div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div><div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div></div>
+      <div class="skel-card"><div class="skel-top"><div class="skel-pills"><span class="skel skel-pill skel-pill-sm"></span><span class="skel skel-pill"></span></div><span class="skel skel-time"></span></div><div class="skel-body"><span class="skel skel-art"></span><div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div><div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div></div>
     </main>
   </div>
 
@@ -231,6 +234,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>

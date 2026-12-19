@@ -17,6 +17,8 @@
   --red-soft: #fee2e2;
   --radius: 16px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 4px 14px rgba(0, 0, 0, 0.03);
+  --skel-base: #e5e7eb;
+  --skel-shine: #f3f4f6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +40,8 @@
     --red: #f87171;
     --red-soft: rgba(248, 113, 113, 0.15);
     --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    --skel-base: #262a33;
+    --skel-shine: #323744;
   }
 }
 
@@ -1103,4 +1107,142 @@ body {
   align-items: center;
   gap: 10px;
   padding-top: 6px;
+}
+
+/* Loading Skeletons */
+.skel {
+  display: inline-block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--skel-base) 25%, var(--skel-shine) 50%, var(--skel-base) 75%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; }
+}
+
+.skel-stat {
+  width: 56px;
+  height: 26px;
+  margin: 2px 0;
+  border-radius: 7px;
+}
+
+.skel-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 10px;
+}
+
+.skel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.skel-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.skel-pill {
+  width: 78px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.skel-pill-sm {
+  width: 52px;
+}
+
+.skel-time {
+  width: 44px;
+  height: 14px;
+}
+
+.skel-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.skel-art {
+  width: 72px;
+  height: 72px;
+  border-radius: 13px;
+  flex-shrink: 0;
+}
+
+.skel-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skel-title {
+  width: 68%;
+  height: 18px;
+}
+
+.skel-line {
+  width: 96%;
+  height: 13px;
+}
+
+.skel-line-short {
+  width: 60%;
+}
+
+.skel-footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+}
+
+.skel-row {
+  padding: 12px;
+  background: var(--card-soft);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.skel-picker-item {
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skel-picker-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .skel-art {
+    width: 56px;
+    height: 56px;
+    border-radius: 11px;
+  }
 }
