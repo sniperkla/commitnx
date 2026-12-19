@@ -156,10 +156,16 @@ class NewsHandler(BaseHTTPRequestHandler):
         return self.client_address[0] if self.client_address else "unknown"
 
     def _is_https(self) -> bool:
-        if os.environ.get("NXNATIVE_SECURE_COOKIES", "").lower() in ("1", "true", "yes"):
+        mode = os.environ.get("NXNATIVE_SECURE_COOKIES", "auto").strip().lower()
+        if mode in ("1", "true", "yes"):
             return True
-        proto = self.headers.get("X-Forwarded-Proto", "").lower()
-        return proto == "https"
+        if mode in ("0", "false", "no"):
+            return False
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
+            return True
+        if '"https"' in self.headers.get("CF-Visitor", "").lower():
+            return True
+        return False
 
     def _send_security_headers(self) -> None:
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -251,6 +257,7 @@ class NewsHandler(BaseHTTPRequestHandler):
         self._send_security_headers()
         self.send_header("Content-Type", f"{ctype or 'application/octet-stream'}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache, must-revalidate")
         self.end_headers()
         self.wfile.write(data)
 
