@@ -683,17 +683,23 @@ function renderGameGroupCard(grp) {
       <ul class="game-update-list">
         ${grp.commits
           .slice(0, 10)
-          .map(
-            (c) => `
+          .map((c) => {
+            const otherCount = Math.max(0, (c.affected_games || []).length - 1);
+            const cleanTitle = c.subject || c.headline.split(" — ").slice(-1)[0];
+            const sharedBadge =
+              otherCount > 0
+                ? ` <span class="pill pill-cat">+${otherCount} other game${otherCount === 1 ? "" : "s"}</span>`
+                : "";
+            return `
             <li class="game-update-item">
               <div>
-                <strong>${esc(c.headline.replace(grp.name + " — ", ""))}</strong>
+                <strong>${esc(cleanTitle)}${sharedBadge}</strong>
                 <p>${esc(c.summary)}</p>
               </div>
               <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
             </li>
-          `
-          )
+          `;
+          })
           .join("")}
       </ul>
     </section>
