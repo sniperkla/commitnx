@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NXNative News</title>
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body>
   <div class="page">
@@ -19,17 +19,17 @@
       </div>
 
       <div class="header-actions">
-        <button class="btn btn-ghost hidden" id="markAllReadBtn" title="Mark all updates as read">
+        <button class="btn btn-ghost hidden" id="markAllReadBtn" title="Mark all updates as read for your account">
           ✓ Mark Read
         </button>
         <button class="btn btn-primary hidden" id="syncBtn">
           <span class="spinner hidden" id="syncSpinner"></span>
           <span id="syncBtnLabel">Refresh</span>
         </button>
-        <button class="btn-icon hidden" id="settingsBtn" title="Settings &amp; Telegram Alerts" aria-label="Settings">
+        <button class="btn-icon hidden" id="settingsBtn" title="Telegram Alerts &amp; Settings" aria-label="Settings">
           ⚙
         </button>
-        <button class="btn btn-soft" id="authBtn">Log In</button>
+        <button class="btn btn-soft" id="authBtn">Sign In</button>
       </div>
     </header>
 
@@ -58,17 +58,16 @@
       <div class="hero-alert hidden" id="watchlistAlertBar"></div>
     </section>
 
-    <!-- My Games Strip -->
+    <!-- My Games Strip (Private per user) -->
     <section class="my-games-bar">
       <div class="my-games-top">
         <div class="my-games-title">
           <span class="section-label">My Games</span>
-          <span class="muted" id="myGamesHint">Add games you play to see if new commits affect them</span>
+          <span class="muted" id="myGamesHint">Sign in to track your own games &amp; get Telegram alerts</span>
         </div>
         <button class="btn btn-soft btn-sm" id="openPickerBtn">+ Add Game</button>
       </div>
 
-      <!-- Inline Searchable Picker (Switch 1 & Switch 2) -->
       <div class="game-picker hidden" id="gamePicker">
         <div class="picker-row">
           <input
@@ -125,15 +124,19 @@
     </main>
   </div>
 
-  <!-- Login / First-Time Admin Setup Modal -->
+  <!-- Sign In / Create Account Modal (Open to all users) -->
   <div class="modal-backdrop hidden" id="authModal">
     <div class="modal">
       <div class="modal-header">
-        <h3 id="authModalTitle">Admin Login</h3>
+        <h3 id="authModalTitle">Sign In</h3>
         <button class="btn-icon btn-icon-sm" id="closeAuthBtn" aria-label="Close">✕</button>
       </div>
       <form id="authForm" class="modal-body">
-        <p class="muted" id="authModalHint">Log in to manage tracked games, Telegram alerts, and settings.</p>
+        <div class="tabs auth-mode-tabs" id="authModeTabs">
+          <button type="button" class="tab active" data-mode="login">Sign In</button>
+          <button type="button" class="tab" data-mode="register">Create Account</button>
+        </div>
+        <p class="muted" id="authModalHint">Sign in to save your personal game watchlist &amp; encrypted Telegram alerts.</p>
         <div class="error-banner hidden" id="authError"></div>
         <label class="field">
           <span>Username</span>
@@ -142,32 +145,32 @@
         <label class="field">
           <span>Password</span>
           <input type="password" id="authPassword" autocomplete="current-password" required />
-          <small id="authPasswordHint" class="hidden">Minimum 10 characters. Stored with PBKDF2-SHA256 (600,000 rounds).</small>
+          <small id="authPasswordHint" class="hidden">Minimum 8 characters. Hashed with PBKDF2-SHA256 (600,000 rounds).</small>
         </label>
         <div class="modal-footer">
-          <span class="muted">Read-only viewing stays public</span>
-          <button type="submit" class="btn btn-primary" id="authSubmitBtn">Log In</button>
+          <span class="muted">Repo feed is shared across all users</span>
+          <button type="submit" class="btn btn-primary" id="authSubmitBtn">Sign In</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Settings & Telegram Alerts Modal -->
+  <!-- Personal Telegram Alerts & (Admin-only) Server Settings Modal -->
   <div class="modal-backdrop hidden" id="settingsModal">
     <div class="modal modal-wide">
       <div class="modal-header">
         <div>
-          <h3>Settings &amp; Telegram Alerts</h3>
+          <h3>Telegram Alerts &amp; Settings</h3>
           <span class="enc-badge" id="encBadge">🔒 AES-256-GCM Encrypted Secrets</span>
         </div>
         <button class="btn-icon btn-icon-sm" id="closeSettingsBtn" aria-label="Close">✕</button>
       </div>
       <form id="settingsForm" class="modal-body">
         <div class="settings-section">
-          <h4>Telegram Alerts</h4>
+          <h4>My Telegram Alerts</h4>
           <label class="switch-label">
             <input type="checkbox" id="setTgEnabled" />
-            <span>Enable Telegram alerts on new commits</span>
+            <span>Send Telegram alerts to my account</span>
           </label>
           <label class="field">
             <span>Alert Mode</span>
@@ -183,7 +186,7 @@
           <label class="field">
             <span>Telegram Chat ID</span>
             <input type="text" id="setTgChat" placeholder="e.g. 123456789 or -100..." autocomplete="off" />
-            <small id="tgChatHint">Encrypted at rest in SQLite. Leave blank to keep saved value.</small>
+            <small id="tgChatHint">Encrypted with AES-256-GCM bound to your account. Leave blank to keep saved value.</small>
           </label>
           <div class="inline-row">
             <button type="button" class="btn btn-soft btn-sm" id="testTgBtn">Send Test Alert</button>
@@ -191,20 +194,20 @@
           </div>
         </div>
 
-        <div class="settings-section">
-          <h4>Repository &amp; Sync</h4>
+        <div class="settings-section hidden" id="adminRepoSection">
+          <h4>Shared Server Repo (Admin Only)</h4>
           <div class="two-col">
             <label class="field">
               <span>GitHub Repository</span>
-              <input type="text" id="setRepo" placeholder="seedds/nxnative" required />
+              <input type="text" id="setRepo" placeholder="seedds/nxnative" />
             </label>
             <label class="field">
               <span>Branch</span>
-              <input type="text" id="setBranch" placeholder="main" required />
+              <input type="text" id="setBranch" placeholder="main" />
             </label>
           </div>
           <label class="field">
-            <span>GitHub Token (Optional)</span>
+            <span>GitHub Token (Shared Server Quota)</span>
             <input type="password" id="setToken" placeholder="ghp_... (unlocks 5,000 req/hr)" autocomplete="off" />
           </label>
           <label class="field">
@@ -214,15 +217,15 @@
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="refreshGamesBtn">
+          <button type="button" class="btn btn-ghost hidden" id="refreshGamesBtn">
             Refresh Game List
           </button>
-          <button type="submit" class="btn btn-primary">Save Settings</button>
+          <button type="submit" class="btn btn-primary">Save</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script src="/app.js?v=2"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

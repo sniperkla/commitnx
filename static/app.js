@@ -5,16 +5,24 @@ const state = {
   unreadOnly: false,
   includeGlobalInWatchlist: true,
   pickerPlatform: "All",
+  authMode: "login", // login | register
   knownGames: [],
   commits: [],
   watchlist: [],
   digest: null,
   settings: {},
+  telegram: {
+    enabled: false,
+    mode: "priority",
+    has_token: false,
+    has_chat_id: false,
+    chat_hint: "",
+  },
   auth: {
     authenticated: false,
     username: "",
+    role: "",
     csrf_token: "",
-    needs_setup: false,
   },
   syncing: false,
   lastSyncResult: null,
@@ -81,14 +89,14 @@ async function apiPost(url, payload = {}) {
   });
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
   if (res.status === 401) {
-    openAuthModal();
+    openAuthModal("login");
   }
   return { status: res.status, ...data };
 }
 
 function requireLoginOrRun(fn) {
   if (!state.auth.authenticated) {
-    openAuthModal();
+    openAuthModal("login");
     return;
   }
   fn();
@@ -111,6 +119,7 @@ async function loadFeed() {
     state.watchlist = data.watchlist || [];
     state.digest = data.digest || null;
     state.settings = data.settings || {};
+    state.telegram = data.telegram || state.telegram;
     state.auth = data.auth || state.auth;
     state.syncing = Boolean(data.syncing);
     state.lastSyncResult = data.last_sync_result || null;
@@ -165,6 +174,30 @@ function isGameTracked(name, titleId) {
   );
 }
 
+function setAuthMode(mode) {
+  state.authMode = mode;
+  const isReg = mode === "register";
+  $("authModeTabs").querySelectorAll(".tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.mode === mode);
+  });
+  $("authModalTitle").textContent = isReg ? "Create Account" : "Sign In";
+  $("authModalHint").textContent = isReg
+    ? "Create your own account to track your games and get personal Telegram alerts."
+    : "Sign in to access your personal game watchlist & encrypted Telegram alerts.";
+  $("authSubmitBtn").textContent = isReg ? "Create Account" : "Sign In";
+  $("authPasswordHint").classList.toggle("hidden", !isReg);
+  $("authPassword").autocomplete = isReg ? "new-password" : "current-password";
+  $("authError").classList.add("hidden");
+}
+
+function openAuthModal(mode = "login") {
+  setAuthMode(mode);
+  $("authUsername").value = "";
+  $("authPassword").value = "";
+  $("authModal").classList.remove("hidden");
+  $("authUsername").focus();
+}
+
 function renderAuthControls() {
   const authed = Boolean(state.auth.authenticated);
   $("markAllReadBtn").classList.toggle("hidden", !authed);
@@ -175,29 +208,10 @@ function renderAuthControls() {
   if (authed) {
     authBtn.textContent = `Log Out (${state.auth.username})`;
     authBtn.className = "btn btn-ghost";
-  } else if (state.auth.needs_setup) {
-    authBtn.textContent = "Set Up Admin";
-    authBtn.className = "btn btn-primary";
   } else {
-    authBtn.textContent = "Log In";
-    authBtn.className = "btn btn-soft";
+    authBtn.textContent = "Sign In / Register";
+    authBtn.className = "btn btn-primary";
   }
-}
-
-function openAuthModal() {
-  const needsSetup = Boolean(state.auth.needs_setup);
-  $("authModalTitle").textContent = needsSetup ? "Create Admin Account" : "Admin Login";
-  $("authModalHint").textContent = needsSetup
-    ? "Set your one-time admin account to protect adding games and Telegram alert settings."
-    : "Log in to manage tracked games, Telegram alerts, and settings.";
-  $("authSubmitBtn").textContent = needsSetup ? "Create Admin" : "Log In";
-  $("authPasswordHint").classList.toggle("hidden", !needsSetup);
-  $("authPassword").autocomplete = needsSetup ? "new-password" : "current-password";
-  $("authError").classList.add("hidden");
-  $("authUsername").value = "";
-  $("authPassword").value = "";
-  $("authModal").classList.remove("hidden");
-  $("authUsername").focus();
 }
 
 function renderAll() {
@@ -210,7 +224,7 @@ function renderAll() {
     const bits = [`${s.repo || "seedds/nxnative"}`];
     if (s.last_sync) bits.push(`Updated ${relativeTime(s.last_sync)}`);
     if (state.knownGames.length) bits.push(`${state.knownGames.length} games indexed`);
-    if (s.telegram_enabled === "true") bits.push("Telegram ON");
+    if (state.auth.authenticated && state.telegram.enabled) bits.push("Telegram ON");
     $("syncStatusText").textContent = bits.join(" · ");
   }
 
@@ -279,10 +293,14 @@ function renderTrackedPills() {
   const hint = $("myGamesHint");
   const authed = Boolean(state.auth.authenticated);
 
+  if (!authed) {
+    hint.textContent = "Sign in to track your own games & receive personal Telegram alerts";
+    container.innerHTML = "";
+    return;
+  }
+
   if (!state.watchlist.length) {
-    hint.textContent = authed
-      ? "Add games you play to see if new commits affect them"
-      : "Log in to add games to the watchlist & Telegram alerts";
+    hint.textContent = "Add games you play to see if new commits affect them";
     container.innerHTML = "";
     return;
   }
@@ -311,7 +329,7 @@ function renderTrackedPills() {
             <span>${esc(w.label)}</span>
             ${newHits > 0 ? `<span class="pill pill-new">${newHits} new</span>` : ""}
           </button>
-          ${authed ? `<button class="chip-del" data-del-watch="${w.id}" title="Remove">✕</button>` : ""}
+          <button class="chip-del" data-del-watch="${w.id}" title="Remove">✕</button>
         </span>
       `;
     })
@@ -487,9 +505,9 @@ function renderMainContent() {
   if (state.tab === "watchlist" && !state.watchlist.length) {
     container.innerHTML = `
       <div class="empty-card">
-        No games tracked yet.<br /><br />
+        ${state.auth.authenticated ? "You haven't added any games yet." : "Sign in to build your personal game watchlist."}<br /><br />
         <button class="btn btn-primary" id="emptyAddGameBtn">${
-          state.auth.authenticated ? "+ Add Your First Game" : "Log In to Add Games"
+          state.auth.authenticated ? "+ Add Your First Game" : "Sign In / Register"
         }</button>
       </div>
     `;
@@ -720,16 +738,19 @@ function openPicker() {
 }
 
 function wireEvents() {
-  // Auth button
   $("authBtn").addEventListener("click", async () => {
     if (state.auth.authenticated) {
       await apiPost("/api/auth/logout", {});
-      state.auth = { authenticated: false, username: "", csrf_token: "", needs_setup: false };
+      state.auth = { authenticated: false, username: "", role: "", csrf_token: "" };
       $("gamePicker").classList.add("hidden");
       loadFeed();
     } else {
-      openAuthModal();
+      openAuthModal("login");
     }
+  });
+
+  $("authModeTabs").querySelectorAll(".tab").forEach((t) => {
+    t.addEventListener("click", () => setAuthMode(t.dataset.mode));
   });
 
   $("closeAuthBtn").addEventListener("click", () => $("authModal").classList.add("hidden"));
@@ -739,7 +760,7 @@ function wireEvents() {
 
   $("authForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const endpoint = state.auth.needs_setup ? "/api/auth/setup" : "/api/auth/login";
+    const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
     const res = await apiPost(endpoint, {
       username: $("authUsername").value.trim(),
       password: $("authPassword").value,
@@ -809,7 +830,6 @@ function wireEvents() {
     renderMainContent();
   });
 
-  // Picker controls (login required)
   $("openPickerBtn").addEventListener("click", () => {
     requireLoginOrRun(() => {
       if ($("gamePicker").classList.contains("hidden")) {
@@ -832,30 +852,38 @@ function wireEvents() {
     });
   });
 
-  // Settings Modal (login required)
+  // Settings Modal (Telegram for all users; Repo config for admin only)
   $("settingsBtn").addEventListener("click", () => {
     requireLoginOrRun(() => {
       const s = state.settings || {};
-      $("encBadge").textContent = `🔒 ${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
-      $("setRepo").value = s.repo || "seedds/nxnative";
-      $("setBranch").value = s.branch || "main";
-      $("setToken").value = "";
-      $("setToken").placeholder = s.has_token
-        ? "Saved (encrypted) — leave blank to keep"
-        : "ghp_... (unlocks 5,000 req/hr)";
-      $("setPoll").value = s.poll_minutes || "10";
+      const tg = state.telegram || {};
+      const isAdmin = state.auth.role === "admin";
 
-      $("setTgEnabled").checked = s.telegram_enabled === "true";
-      $("setTgMode").value = s.telegram_mode || "priority";
+      $("encBadge").textContent = `🔒 ${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
+      $("setTgEnabled").checked = Boolean(tg.enabled);
+      $("setTgMode").value = tg.mode || "priority";
       $("setTgToken").value = "";
-      $("setTgToken").placeholder = s.has_telegram_token
+      $("setTgToken").placeholder = tg.has_token
         ? "Saved (encrypted) — leave blank to keep"
         : "123456:ABC-DEF... (from @BotFather)";
       $("setTgChat").value = "";
-      $("setTgChat").placeholder = s.has_telegram_chat_id
-        ? `Saved (${s.telegram_chat_hint || "encrypted"}) — leave blank to keep`
+      $("setTgChat").placeholder = tg.has_chat_id
+        ? `Saved (${tg.chat_hint || "encrypted"}) — leave blank to keep`
         : "e.g. 123456789 or -100...";
       $("testTgStatus").textContent = "";
+
+      $("adminRepoSection").classList.toggle("hidden", !isAdmin);
+      $("refreshGamesBtn").classList.toggle("hidden", !isAdmin);
+      if (isAdmin) {
+        $("setRepo").value = s.repo || "seedds/nxnative";
+        $("setBranch").value = s.branch || "main";
+        $("setToken").value = "";
+        $("setToken").placeholder = s.has_token
+          ? "Saved (encrypted) — leave blank to keep"
+          : "ghp_... (unlocks 5,000 req/hr)";
+        $("setPoll").value = s.poll_minutes || "10";
+      }
+
       $("settingsModal").classList.remove("hidden");
     });
   });
@@ -870,35 +898,43 @@ function wireEvents() {
     const tgToken = $("setTgToken").value.trim();
     const tgChat = $("setTgChat").value.trim();
     const res = await apiPost("/api/telegram/test", {
-      telegram_bot_token: tgToken ? tgToken : "__KEEP__",
-      telegram_chat_id: tgChat ? tgChat : "__KEEP__",
+      bot_token: tgToken ? tgToken : "__KEEP__",
+      chat_id: tgChat ? tgChat : "__KEEP__",
     });
     $("testTgStatus").textContent = res.ok ? "✓ Test alert sent!" : `✗ ${res.message || res.error}`;
   });
 
   $("settingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const tokenVal = $("setToken").value.trim();
     const tgTokenVal = $("setTgToken").value.trim();
     const tgChatVal = $("setTgChat").value.trim();
 
-    const res = await apiPost("/api/settings", {
-      repo: $("setRepo").value.trim(),
-      branch: $("setBranch").value.trim(),
-      github_token: tokenVal ? tokenVal : "__KEEP__",
-      poll_minutes: $("setPoll").value.trim(),
-      telegram_enabled: $("setTgEnabled").checked ? "true" : "false",
-      telegram_mode: $("setTgMode").value,
-      telegram_bot_token: tgTokenVal ? tgTokenVal : "__KEEP__",
-      telegram_chat_id: tgChatVal ? tgChatVal : "__KEEP__",
+    const tgRes = await apiPost("/api/telegram/settings", {
+      enabled: $("setTgEnabled").checked,
+      mode: $("setTgMode").value,
+      bot_token: tgTokenVal ? tgTokenVal : "__KEEP__",
+      chat_id: tgChatVal ? tgChatVal : "__KEEP__",
     });
-    if (!res.ok) {
-      showError(res.error || "Failed to save settings.");
+    if (!tgRes.ok) {
+      showError(tgRes.error || "Failed to save Telegram settings.");
       return;
     }
+
+    if (state.auth.role === "admin") {
+      const tokenVal = $("setToken").value.trim();
+      const repoRes = await apiPost("/api/settings", {
+        repo: $("setRepo").value.trim(),
+        branch: $("setBranch").value.trim(),
+        github_token: tokenVal ? tokenVal : "__KEEP__",
+        poll_minutes: $("setPoll").value.trim(),
+      });
+      if (!repoRes.ok) {
+        showError(repoRes.error || "Failed to save server settings.");
+        return;
+      }
+    }
+
     $("settingsModal").classList.add("hidden");
-    await apiPost("/api/sync", {});
-    await loadGamesRegistry();
     await loadFeed();
   });
 

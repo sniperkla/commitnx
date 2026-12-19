@@ -345,19 +345,15 @@ def sync_commits(per_page: int = 30, notify: bool = False) -> dict:
                 body_text = new_commits[0]["headline"]
             _send_macos_notification("NXNative Commit News", subtitle, body_text)
 
-        if settings.get("telegram_enabled") == "true":
-            bot_token = settings.get("telegram_bot_token", "").strip()
-            chat_id = settings.get("telegram_chat_id", "").strip()
-            mode = settings.get("telegram_mode", "priority").strip().lower()
-            if bot_token and chat_id:
-                import telegram_notify
+        # Fan out Telegram alerts to each subscribed user based on THEIR personal watchlist & mode
+        import telegram_notify
 
-                watchlist = db.get_watchlist()
-                html_msg, is_priority = telegram_notify.build_commit_alert_html(
-                    new_commits, watchlist, repo
-                )
-                if html_msg and (mode == "all" or is_priority):
-                    telegram_notify.send_telegram_message(bot_token, chat_id, html_msg)
+        for sub in db.get_all_enabled_telegram_subscribers():
+            html_msg, is_priority = telegram_notify.build_commit_alert_html(
+                new_commits, sub["watchlist"], repo
+            )
+            if html_msg and (sub["mode"] == "all" or is_priority):
+                telegram_notify.send_telegram_message(sub["bot_token"], sub["chat_id"], html_msg)
 
     return {
         "ok": True,
