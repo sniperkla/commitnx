@@ -57,6 +57,13 @@ function safeHttpsUrl(url) {
   return s.startsWith("https://") ? s : "#";
 }
 
+function gameIconImg(name, titleId, sizeClass = "game-ico-xs") {
+  const tid = (titleId || "").trim().toUpperCase();
+  const idPart = /^[0-9A-F]{16}$/.test(tid) ? tid : "0000000000000000";
+  const src = `/api/game-icon/${idPart}?n=${encodeURIComponent(name || "")}`;
+  return `<img class="game-ico ${sizeClass}" src="${src}" alt="" loading="lazy" decoding="async" />`;
+}
+
 function relativeTime(isoStr) {
   if (!isoStr) return "";
   const dt = new Date(isoStr);
@@ -340,6 +347,7 @@ function renderTrackedPills() {
       return `
         <span class="tracked-chip ${newHits > 0 ? "has-updates" : ""}">
           <button class="chip-main" data-focus-watch="${esc(w.label)}">
+            ${gameIconImg(w.label, w.title_id, "game-ico-sm")}
             <span>${esc(w.label)}</span>
             ${newHits > 0 ? `<span class="pill pill-new">${newHits} new</span>` : ""}
           </button>
@@ -418,11 +426,14 @@ function renderPickerResults() {
       const tracked = isGameTracked(g.name, g.title_id);
       return `
         <button type="button" class="picker-item" data-pick-name="${esc(g.name)}" data-pick-tid="${esc(g.title_id)}">
-          <span class="picker-item-name">${esc(g.name)} ${tracked ? "✓" : ""}</span>
-          <span class="picker-item-meta">
-            <span class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(g.platform)}</span>
-            <span>${esc(g.title_id)}</span>
-          </span>
+          ${gameIconImg(g.name, g.title_id, "game-ico-md")}
+          <div class="picker-item-info">
+            <span class="picker-item-name">${esc(g.name)} ${tracked ? "✓" : ""}</span>
+            <span class="picker-item-meta">
+              <span class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(g.platform)}</span>
+              <span>${esc(g.title_id)}</span>
+            </span>
+          </div>
         </button>
       `;
     })
@@ -638,6 +649,7 @@ function renderGameGroupCard(grp) {
     <section class="game-group-card">
       <div class="game-group-header">
         <div class="game-group-title">
+          ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
           <h3>${esc(grp.name)}</h3>
           <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
           ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
@@ -731,7 +743,7 @@ function sortAffectedGames(games) {
 function renderGamePill(g) {
   return `<button class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}" data-filter-game="${esc(
     g.name
-  )}">${esc(g.name)}${g.platform === "Switch 2" ? " · Switch 2" : ""}</button>`;
+  )}">${gameIconImg(g.name, g.title_id, "game-ico-xs")}<span>${esc(g.name)}${g.platform === "Switch 2" ? " · Switch 2" : ""}</span></button>`;
 }
 
 function renderExtraGamesList(sha, query = "", limit = EXTRA_GAMES_CHUNK) {

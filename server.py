@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import crypto_util
 import db
+import game_icons
 import github_sync
 import telegram_notify
 
@@ -276,6 +277,20 @@ class NewsHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self._send_json({"ok": True})
+            return
+
+        if path.startswith("/api/game-icon/"):
+            tid = path[len("/api/game-icon/"):].strip()
+            qs = urllib.parse.parse_qs(parsed.query)
+            game_name = (qs.get("n", [""])[0] or "")[:80]
+            data, ctype, max_age = game_icons.get_game_icon(tid, game_name=game_name)
+            self.send_response(200)
+            self._send_security_headers()
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", f"public, max-age={max_age}")
+            self.end_headers()
+            self.wfile.write(data)
             return
 
         if path == "/api/auth/me":
@@ -596,6 +611,7 @@ def main() -> None:
     if env_updates:
         db.update_settings(env_updates)
 
+    game_icons.warm_index_async()
     poller = threading.Thread(target=background_poller, daemon=True)
     poller.start()
 
