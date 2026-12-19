@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=14" />
+  <link rel="stylesheet" href="/styles.css?v=15" />
 </head>
 <body>
   <div class="page">
@@ -114,6 +114,44 @@
       <div class="search-box">
         <input type="search" id="searchInput" placeholder="Search games or fixes…" />
       </div>
+    </div>
+
+    <!-- Compact Filter Bar -->
+    <div class="filter-bar" id="filterBar">
+      <div class="filter-group" id="platformFilterPills" role="group" aria-label="Platform filter">
+        <button type="button" class="filter-pill active" data-plat-filter="All">All</button>
+        <button type="button" class="filter-pill" data-plat-filter="Switch 2">Switch 2</button>
+        <button type="button" class="filter-pill" data-plat-filter="Switch">Switch 1</button>
+      </div>
+
+      <select class="filter-select" id="categoryFilter" aria-label="Filter by category">
+        <option value="All">All Categories</option>
+        <option value="Game Profile">Game Profile</option>
+        <option value="Shader Chain">Shader Chain</option>
+        <option value="Graphics / Metal">Graphics / Metal</option>
+        <option value="Host / Horizon">Host / Horizon</option>
+        <option value="NSO Rewriter">NSO Rewriter</option>
+        <option value="Launcher / GUI">Launcher / GUI</option>
+        <option value="Build / Tools">Build / Tools</option>
+        <option value="Docs">Docs</option>
+        <option value="Core / Engine">Core / Engine</option>
+      </select>
+
+      <select class="filter-select" id="dateFilter" aria-label="Filter by date">
+        <option value="all">All Time</option>
+        <option value="today">Today</option>
+        <option value="24h">Last 24h</option>
+        <option value="7d">Last 7d</option>
+        <option value="30d">Last 30d</option>
+      </select>
+
+      <button type="button" class="filter-toggle" id="unreadFilterBtn" aria-pressed="false">Unread</button>
+      <button type="button" class="filter-toggle" id="shaderFilterBtn" aria-pressed="false">Rebuilds Shaders</button>
+
+      <button type="button" class="btn-link filter-reset hidden" id="resetFiltersBtn">
+        <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <span>Reset</span>
+      </button>
     </div>
 
     <div class="filter-strip hidden" id="filterStrip">
@@ -247,6 +285,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=14"></script>
+  <script src="/app.js?v=15"></script>
 </body>
 </html>

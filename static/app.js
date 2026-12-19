@@ -3,6 +3,10 @@ const state = {
   search: "",
   selectedGame: "",
   unreadOnly: false,
+  shaderOnly: false,
+  platformFilter: "All", // All | Switch 2 | Switch
+  categoryFilter: "All",
+  dateFilter: "all", // all | today | 24h | 7d | 30d
   includeGlobalInWatchlist: true,
   pickerPlatform: "All",
   authMode: "login", // login | register
@@ -572,17 +576,65 @@ function renderTabCounts() {
   }
 }
 
+function matchesDateFilter(isoStr) {
+  if (state.dateFilter === "all") return true;
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return false;
+  const now = Date.now();
+  if (state.dateFilter === "today") {
+    const d = new Date();
+    const startToday = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    return dt.getTime() >= startToday;
+  }
+  const hours = state.dateFilter === "24h" ? 24 : state.dateFilter === "7d" ? 168 : 720;
+  return now - dt.getTime() <= hours * 3600000;
+}
+
+function hasActiveFilters() {
+  return Boolean(
+    state.platformFilter !== "All" ||
+      state.categoryFilter !== "All" ||
+      state.dateFilter !== "all" ||
+      state.unreadOnly ||
+      state.shaderOnly ||
+      state.selectedGame
+  );
+}
+
+function syncFilterControls() {
+  $("platformFilterPills").querySelectorAll("[data-plat-filter]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.platFilter === state.platformFilter);
+  });
+  $("categoryFilter").value = state.categoryFilter;
+  $("dateFilter").value = state.dateFilter;
+  $("unreadFilterBtn").classList.toggle("active", state.unreadOnly);
+  $("unreadFilterBtn").setAttribute("aria-pressed", String(state.unreadOnly));
+  $("shaderFilterBtn").classList.toggle("active", state.shaderOnly);
+  $("shaderFilterBtn").setAttribute("aria-pressed", String(state.shaderOnly));
+  $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
+}
+
 function renderFilterStrip() {
-  const parts = [];
-  if (state.selectedGame) parts.push(`Game: ${state.selectedGame}`);
-  if (state.unreadOnly) parts.push("Unread only");
+  syncFilterControls();
   const strip = $("filterStrip");
-  if (!parts.length) {
+  if (!state.selectedGame) {
     strip.classList.add("hidden");
   } else {
-    $("filterStripText").textContent = `Showing: ${parts.join(" · ")}`;
+    $("filterStripText").textContent = `Focused game: ${state.selectedGame}`;
     strip.classList.remove("hidden");
   }
+}
+
+function commitMatchesBarFilters(c) {
+  if (state.unreadOnly && c.is_read) return false;
+  if (state.shaderOnly && !c.shader_chain_changed) return false;
+  if (state.categoryFilter !== "All" && c.category !== state.categoryFilter) return false;
+  if (!matchesDateFilter(c.date)) return false;
+  if (state.platformFilter !== "All") {
+    const games = c.affected_games || [];
+    if (!games.some((g) => (g.platform || "Switch") === state.platformFilter)) return false;
+  }
+  return true;
 }
 
 function getFilteredCommits() {
@@ -590,7 +642,7 @@ function getFilteredCommits() {
   const sg = state.selectedGame.trim().toLowerCase();
 
   return state.commits.filter((c) => {
-    if (state.unreadOnly && c.is_read) return false;
+    if (!commitMatchesBarFilters(c)) return false;
 
     if (state.tab === "shader") {
       if (!c.shader_chain_changed && !c.is_global_impact) return false;
@@ -853,17 +905,25 @@ function renderGameGroupCard(grp) {
 function renderByGameView(container) {
   const q = state.search.trim().toLowerCase();
   const sg = state.selectedGame.trim().toLowerCase();
+  const hasCommitOnlyFilter = Boolean(
+    state.unreadOnly || state.shaderOnly || state.categoryFilter !== "All" || state.dateFilter !== "all"
+  );
   const byGame = new Map();
 
   for (const c of state.commits) {
     if (state.unreadOnly && c.is_read) continue;
+    if (state.shaderOnly && !c.shader_chain_changed) continue;
+    if (state.categoryFilter !== "All" && c.category !== state.categoryFilter) continue;
+    if (!matchesDateFilter(c.date)) continue;
     for (const g of c.affected_games || []) {
+      const plat = g.platform || "Switch";
+      if (state.platformFilter !== "All" && plat !== state.platformFilter) continue;
       const key = (g.title_id || g.name).toUpperCase();
       if (!byGame.has(key)) {
         byGame.set(key, {
           name: g.name,
           title_id: g.title_id || "",
-          platform: g.platform || "Switch",
+          platform: plat,
           commits: [],
           seenShas: new Set(),
           hasUnread: false,
@@ -878,10 +938,12 @@ function renderByGameView(container) {
     }
   }
 
-  // When searching, also include matching games from the full 1,000+ game registry
-  if (q || sg) {
+  // When searching (and no commit-only filter is active), include matching games from the full registry
+  if ((q || sg) && !hasCommitOnlyFilter) {
     const term = q || sg;
     for (const g of state.knownGames) {
+      const plat = g.platform || "Switch";
+      if (state.platformFilter !== "All" && plat !== state.platformFilter) continue;
       const key = (g.title_id || g.name).toUpperCase();
       if (byGame.has(key)) continue;
       const hay = `${g.name} ${g.title_id || ""}`.toLowerCase();
@@ -889,7 +951,7 @@ function renderByGameView(container) {
         byGame.set(key, {
           name: g.name,
           title_id: g.title_id || "",
-          platform: g.platform || "Switch",
+          platform: plat,
           commits: [],
           seenShas: new Set(),
           hasUnread: false,
@@ -1338,9 +1400,51 @@ function wireEvents() {
     }, 150);
   });
 
+  $("platformFilterPills").querySelectorAll("[data-plat-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.platformFilter = btn.dataset.platFilter;
+      state.page = 1;
+      renderAll();
+    });
+  });
+
+  $("categoryFilter").addEventListener("change", (e) => {
+    state.categoryFilter = e.target.value;
+    state.page = 1;
+    renderAll();
+  });
+
+  $("dateFilter").addEventListener("change", (e) => {
+    state.dateFilter = e.target.value;
+    state.page = 1;
+    renderAll();
+  });
+
+  $("unreadFilterBtn").addEventListener("click", () => {
+    state.unreadOnly = !state.unreadOnly;
+    state.page = 1;
+    renderAll();
+  });
+
+  $("shaderFilterBtn").addEventListener("click", () => {
+    state.shaderOnly = !state.shaderOnly;
+    state.page = 1;
+    renderAll();
+  });
+
+  $("resetFiltersBtn").addEventListener("click", () => {
+    state.platformFilter = "All";
+    state.categoryFilter = "All";
+    state.dateFilter = "all";
+    state.unreadOnly = false;
+    state.shaderOnly = false;
+    state.selectedGame = "";
+    state.page = 1;
+    renderAll();
+  });
+
   $("clearFilterBtn").addEventListener("click", () => {
     state.selectedGame = "";
-    state.unreadOnly = false;
     state.page = 1;
     renderAll();
   });
