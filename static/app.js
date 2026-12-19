@@ -1,0 +1,764 @@
+const state = {
+  tab: "all", // all | games | watchlist | shader
+  search: "",
+  selectedGame: "",
+  unreadOnly: false,
+  includeGlobalInWatchlist: true,
+  pickerPlatform: "All",
+  knownGames: [],
+  commits: [],
+  watchlist: [],
+  digest: null,
+  settings: {},
+  syncing: false,
+  lastSyncResult: null,
+};
+
+let pollTimer = null;
+const $ = (id) => document.getElementById(id);
+
+function esc(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function relativeTime(isoStr) {
+  if (!isoStr) return "";
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return isoStr;
+  const sec = Math.floor((Date.now() - dt.getTime()) / 1000);
+  if (sec < 60) return "just now";
+  const mins = Math.floor(sec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 14) return `${days}d ago`;
+  return dt.toLocaleDateString();
+}
+
+function dateBucket(isoStr) {
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return "Earlier";
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startYesterday = new Date(startToday.getTime() - 86400000);
+  if (dt >= startToday) return "Today";
+  if (dt >= startYesterday) return "Yesterday";
+  return "Earlier";
+}
+
+async function apiGet(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function apiPost(url, payload = {}) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return res.json();
+}
+
+async function loadGamesRegistry() {
+  try {
+    const data = await apiGet("/api/games");
+    state.knownGames = data.games || [];
+    if (!$("gamePicker").classList.contains("hidden")) {
+      renderPickerResults();
+    }
+  } catch (_) {}
+}
+
+async function loadFeed() {
+  try {
+    const data = await apiGet("/api/feed");
+    state.commits = data.commits || [];
+    state.watchlist = data.watchlist || [];
+    state.digest = data.digest || null;
+    state.settings = data.settings || {};
+    state.syncing = Boolean(data.syncing);
+    state.lastSyncResult = data.last_sync_result || null;
+    renderAll();
+    scheduleNextPoll(state.syncing);
+  } catch (err) {
+    showError(`Could not load updates: ${err.message}`);
+    scheduleNextPoll(false);
+  }
+}
+
+function scheduleNextPoll(isSyncing) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(async () => {
+    await loadGamesRegistry();
+    await loadFeed();
+  }, isSyncing ? 1500 : 60000);
+}
+
+function showError(msg) {
+  const el = $("errorBanner");
+  if (!msg) {
+    el.classList.add("hidden");
+    el.textContent = "";
+  } else {
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+}
+
+function commitMatchesWatchlist(commit) {
+  if (!state.watchlist.length) return false;
+  const hay = (
+    commit.subject +
+    " " +
+    commit.summary +
+    " " +
+    (commit.affected_games || []).map((g) => `${g.name} ${g.title_id || ""}`).join(" ")
+  ).toLowerCase();
+  return state.watchlist.some((w) => {
+    const tid = (w.title_id || "").toLowerCase();
+    const q = (w.query || w.label || "").toLowerCase();
+    return (tid && hay.includes(tid)) || (q && hay.includes(q));
+  });
+}
+
+function isGameTracked(name, titleId) {
+  const nl = (name || "").toLowerCase();
+  const tl = (titleId || "").toLowerCase();
+  return state.watchlist.some(
+    (w) => (tl && (w.title_id || "").toLowerCase() === tl) || (w.label || "").toLowerCase() === nl
+  );
+}
+
+function renderAll() {
+  // Header status
+  const s = state.settings;
+  if (state.syncing) {
+    $("syncStatusText").textContent = "Syncing with GitHub…";
+  } else {
+    const bits = [`${s.repo || "seedds/nxnative"}`];
+    if (s.last_sync) bits.push(`Updated ${relativeTime(s.last_sync)}`);
+    if (state.knownGames.length) bits.push(`${state.knownGames.length} games indexed`);
+    $("syncStatusText").textContent = bits.join(" · ");
+  }
+
+  $("syncBtn").disabled = state.syncing;
+  $("syncSpinner").classList.toggle("hidden", !state.syncing);
+  $("syncBtnLabel").textContent = state.syncing ? "Syncing…" : "Refresh";
+
+  if (state.lastSyncResult && state.lastSyncResult.ok === false && state.lastSyncResult.error) {
+    showError(state.lastSyncResult.error);
+  } else {
+    showError("");
+  }
+
+  renderHero();
+  renderTrackedPills();
+  renderTabCounts();
+  renderFilterStrip();
+  renderMainContent();
+}
+
+function renderHero() {
+  const d = state.digest || {
+    unread_count: 0,
+    games_updated: [],
+    shader_chain_commits: 0,
+    watchlist_hits: [],
+  };
+
+  $("statUnread").textContent = String(d.unread_count || 0);
+  $("statUnreadSub").textContent = d.unread_count ? "Click to view unread" : "All caught up";
+
+  const gamesCount = (d.games_updated || []).length;
+  $("statGames").textContent = String(gamesCount);
+  $("statGamesSub").textContent = gamesCount
+    ? d.games_updated.slice(0, 2).map((g) => g.name).join(", ")
+    : "No specific game profiles";
+
+  const shaderCard = $("statShaderCard");
+  shaderCard.classList.remove("is-amber", "is-green");
+  if (d.shader_chain_commits > 0) {
+    shaderCard.classList.add("is-amber");
+    $("statShader").textContent = "Yes";
+    $("statShaderSub").textContent = `${d.shader_chain_commits} shader chain change${d.shader_chain_commits === 1 ? "" : "s"}`;
+  } else {
+    shaderCard.classList.add("is-green");
+    $("statShader").textContent = "No";
+    $("statShaderSub").textContent = "No shader re-translation";
+  }
+
+  const alertEl = $("watchlistAlertBar");
+  if (d.watchlist_hits && d.watchlist_hits.length > 0) {
+    const names = [...new Set(d.watchlist_hits.map((h) => h.game))];
+    alertEl.innerHTML = `
+      <span>New update for your tracked game${names.length === 1 ? "" : "s"}: <strong>${esc(names.join(", "))}</strong></span>
+      <button class="btn-link" id="jumpWatchlistBtn">View →</button>
+    `;
+    alertEl.classList.remove("hidden");
+    $("jumpWatchlistBtn").addEventListener("click", () => switchTab("watchlist"));
+  } else {
+    alertEl.classList.add("hidden");
+  }
+}
+
+function renderTrackedPills() {
+  const container = $("trackedPills");
+  const hint = $("myGamesHint");
+  if (!state.watchlist.length) {
+    hint.textContent = "Add games you play to see if new commits affect them";
+    container.innerHTML = "";
+    return;
+  }
+
+  hint.textContent = `${state.watchlist.length} game${state.watchlist.length === 1 ? "" : "s"} tracked`;
+
+  container.innerHTML = state.watchlist
+    .map((w) => {
+      const tid = (w.title_id || "").toLowerCase();
+      const q = (w.query || w.label || "").toLowerCase();
+      const newHits = state.commits.filter((c) => {
+        if (c.is_read) return false;
+        const hay = (
+          c.subject +
+          " " +
+          c.summary +
+          " " +
+          (c.affected_games || []).map((g) => `${g.name} ${g.title_id || ""}`).join(" ")
+        ).toLowerCase();
+        return (tid && hay.includes(tid)) || (q && hay.includes(q));
+      }).length;
+
+      return `
+        <span class="tracked-chip ${newHits > 0 ? "has-updates" : ""}">
+          <button class="chip-main" data-focus-watch="${esc(w.label)}">
+            <span>${esc(w.label)}</span>
+            ${newHits > 0 ? `<span class="pill pill-new">${newHits} new</span>` : ""}
+          </button>
+          <button class="chip-del" data-del-watch="${w.id}" title="Remove">✕</button>
+        </span>
+      `;
+    })
+    .join("");
+
+  container.querySelectorAll("[data-focus-watch]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedGame = btn.dataset.focusWatch;
+      switchTab("all");
+    });
+  });
+
+  container.querySelectorAll("[data-del-watch]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await apiPost("/api/watchlist/delete", { id: Number(btn.dataset.delWatch) });
+      loadFeed();
+    });
+  });
+}
+
+function renderPickerResults() {
+  const q = ($("pickerInput").value || "").trim().toLowerCase();
+  const plat = state.pickerPlatform;
+  const container = $("pickerResults");
+
+  let list = state.knownGames.filter((g) => !g.name.startsWith("Title "));
+  if (plat !== "All") {
+    list = list.filter((g) => g.platform === plat);
+  }
+  if (q) {
+    list = list.filter(
+      (g) => g.name.toLowerCase().includes(q) || g.title_id.toLowerCase().includes(q)
+    );
+  }
+
+  list.sort((a, b) => {
+    const aSw2 = a.platform === "Switch 2" ? 0 : 1;
+    const bSw2 = b.platform === "Switch 2" ? 0 : 1;
+    if (aSw2 !== bSw2) return aSw2 - bSw2;
+    if (q) {
+      const aStart = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+      const bStart = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+      if (aStart !== bStart) return aStart - bStart;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  const shown = list.slice(0, 18);
+  if (!shown.length) {
+    container.innerHTML = q
+      ? `<button type="button" class="picker-item" id="addCustomGameBtn">
+           <span class="picker-item-name">+ Track "${esc($("pickerInput").value.trim())}"</span>
+           <span class="picker-item-meta">Custom game name</span>
+         </button>`
+      : `<div class="muted">Loading game list…</div>`;
+    const customBtn = $("addCustomGameBtn");
+    if (customBtn) {
+      customBtn.addEventListener("click", async () => {
+        await apiPost("/api/watchlist", { label: $("pickerInput").value.trim(), title_id: "" });
+        $("pickerInput").value = "";
+        $("gamePicker").classList.add("hidden");
+        loadFeed();
+      });
+    }
+    return;
+  }
+
+  container.innerHTML = shown
+    .map((g) => {
+      const tracked = isGameTracked(g.name, g.title_id);
+      return `
+        <button type="button" class="picker-item" data-pick-name="${esc(g.name)}" data-pick-tid="${esc(g.title_id)}">
+          <span class="picker-item-name">${esc(g.name)} ${tracked ? "✓" : ""}</span>
+          <span class="picker-item-meta">
+            <span class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(g.platform)}</span>
+            <span>${esc(g.title_id)}</span>
+          </span>
+        </button>
+      `;
+    })
+    .join("");
+
+  container.querySelectorAll("[data-pick-name]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await apiPost("/api/watchlist", {
+        label: btn.dataset.pickName,
+        title_id: btn.dataset.pickTid,
+      });
+      $("pickerInput").value = "";
+      $("gamePicker").classList.add("hidden");
+      loadFeed();
+    });
+  });
+}
+
+function renderTabCounts() {
+  const badge = $("watchlistTabCount");
+  const hits = (state.digest && state.digest.watchlist_hits ? state.digest.watchlist_hits.length : 0);
+  if (hits > 0) {
+    badge.textContent = String(hits);
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+}
+
+function renderFilterStrip() {
+  const parts = [];
+  if (state.selectedGame) parts.push(`Game: ${state.selectedGame}`);
+  if (state.unreadOnly) parts.push("Unread only");
+  const strip = $("filterStrip");
+  if (!parts.length) {
+    strip.classList.add("hidden");
+  } else {
+    $("filterStripText").textContent = `Showing: ${parts.join(" · ")}`;
+    strip.classList.remove("hidden");
+  }
+}
+
+function getFilteredCommits() {
+  const q = state.search.trim().toLowerCase();
+  const sg = state.selectedGame.trim().toLowerCase();
+
+  return state.commits.filter((c) => {
+    if (state.unreadOnly && c.is_read) return false;
+
+    if (state.tab === "shader") {
+      if (!c.shader_chain_changed && !c.is_global_impact) return false;
+    } else if (state.tab === "watchlist") {
+      const direct = commitMatchesWatchlist(c);
+      const globalOk = state.includeGlobalInWatchlist && (c.shader_chain_changed || c.is_global_impact);
+      if (!direct && !globalOk) return false;
+    }
+
+    if (sg) {
+      const hay = (
+        c.subject +
+        " " +
+        c.summary +
+        " " +
+        (c.affected_games || []).map((g) => `${g.name} ${g.title_id || ""}`).join(" ")
+      ).toLowerCase();
+      if (!hay.includes(sg)) return false;
+    }
+
+    if (q) {
+      const hay = (
+        c.headline +
+        " " +
+        c.summary +
+        " " +
+        c.subject +
+        " " +
+        c.short_sha +
+        " " +
+        (c.affected_games || []).map((g) => `${g.name} ${g.title_id || ""}`).join(" ")
+      ).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
+    return true;
+  });
+}
+
+function renderMainContent() {
+  $("watchlistSubbar").classList.toggle("hidden", state.tab !== "watchlist");
+  const container = $("mainContent");
+
+  if (state.tab === "watchlist" && !state.watchlist.length) {
+    container.innerHTML = `
+      <div class="empty-card">
+        You haven't added any games yet.<br /><br />
+        <button class="btn btn-primary" id="emptyAddGameBtn">+ Add Your First Game</button>
+      </div>
+    `;
+    $("emptyAddGameBtn").addEventListener("click", openPicker);
+    return;
+  }
+
+  const commits = getFilteredCommits();
+  if (!commits.length) {
+    container.innerHTML = `<div class="empty-card">No matching updates right now.</div>`;
+    return;
+  }
+
+  if (state.tab === "games") {
+    renderByGameView(container, commits);
+  } else {
+    renderFeedView(container, commits);
+  }
+}
+
+function renderByGameView(container, commits) {
+  const byGame = new Map();
+  for (const c of commits) {
+    for (const g of c.affected_games || []) {
+      const key = g.name;
+      if (!byGame.has(key)) {
+        byGame.set(key, {
+          name: g.name,
+          title_id: g.title_id || "",
+          platform: g.platform || "Switch",
+          commits: [],
+          hasUnread: false,
+        });
+      }
+      const entry = byGame.get(key);
+      entry.commits.push(c);
+      if (!c.is_read) entry.hasUnread = true;
+    }
+  }
+
+  const groups = [...byGame.values()].sort((a, b) => {
+    if (a.hasUnread !== b.hasUnread) return a.hasUnread ? -1 : 1;
+    return b.commits.length - a.commits.length;
+  });
+
+  if (!groups.length) {
+    container.innerHTML = `<div class="empty-card">No game-specific commits in the recent feed — check <strong>Shader &amp; Core</strong> for global engine updates.</div>`;
+    return;
+  }
+
+  container.innerHTML = groups
+    .map((grp) => {
+      const tracked = isGameTracked(grp.name, grp.title_id);
+      return `
+        <section class="game-group-card">
+          <div class="game-group-header">
+            <div class="game-group-title">
+              <h3>${esc(grp.name)}</h3>
+              <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
+              ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
+            </div>
+            <button
+              class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}"
+              data-quick-track="${esc(grp.name)}"
+              data-quick-tid="${esc(grp.title_id)}"
+            >
+              ${tracked ? "✓ Tracking" : "+ Track Game"}
+            </button>
+          </div>
+          <ul class="game-update-list">
+            ${grp.commits
+              .map(
+                (c) => `
+                <li class="game-update-item">
+                  <div>
+                    <strong>${esc(c.headline.replace(grp.name + " — ", ""))}</strong>
+                    <p>${esc(c.summary)}</p>
+                  </div>
+                  <a class="btn-link" href="${esc(c.html_url)}" target="_blank" rel="noopener">${relativeTime(c.date)}</a>
+                </li>
+              `
+              )
+              .join("")}
+          </ul>
+        </section>
+      `;
+    })
+    .join("");
+
+  container.querySelectorAll("[data-quick-track]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await apiPost("/api/watchlist", {
+        label: btn.dataset.quickTrack,
+        title_id: btn.dataset.quickTid,
+      });
+      loadFeed();
+    });
+  });
+}
+
+function renderFeedView(container, commits) {
+  const buckets = { Today: [], Yesterday: [], Earlier: [] };
+  for (const c of commits) {
+    buckets[dateBucket(c.date)].push(c);
+  }
+
+  const html = ["Today", "Yesterday", "Earlier"]
+    .filter((label) => buckets[label].length > 0)
+    .map(
+      (label) => `
+      <div class="date-group-title">${label}</div>
+      <div class="feed-list">
+        ${buckets[label].map(renderNewsCard).join("")}
+      </div>
+    `
+    )
+    .join("");
+
+  container.innerHTML = html;
+
+  container.querySelectorAll("[data-filter-game]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedGame = btn.dataset.filterGame;
+      renderAll();
+    });
+  });
+
+  container.querySelectorAll("[data-toggle-tech]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const box = $(`tech-${btn.dataset.toggleTech}`);
+      if (box) box.classList.toggle("hidden");
+    });
+  });
+
+  container.querySelectorAll("[data-read-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const sha = btn.dataset.readToggle;
+      const isRead = btn.dataset.isRead === "true";
+      if (isRead) {
+        await apiPost("/api/mark-unread", { sha });
+      } else {
+        await apiPost("/api/mark-read", { shas: [sha] });
+      }
+      loadFeed();
+    });
+  });
+}
+
+function renderNewsCard(c) {
+  const gamePills = (c.affected_games || [])
+    .map(
+      (g) =>
+        `<button class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}" data-filter-game="${esc(
+          g.name
+        )}">${esc(g.name)}${g.platform === "Switch 2" ? " · Switch 2" : ""}</button>`
+    )
+    .join("");
+
+  const filesHtml =
+    c.files && c.files.length
+      ? `<ul class="tech-files">
+          ${c.files
+            .slice(0, 20)
+            .map(
+              (f) =>
+                `<li><span>${esc(f.filename)}</span><span><span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span></span></li>`
+            )
+            .join("")}
+          ${c.files.length > 20 ? `<li class="muted">…and ${c.files.length - 20} more files</li>` : ""}
+        </ul>`
+      : `<div class="muted">No file diff cached yet.</div>`;
+
+  return `
+    <article class="news-card ${c.is_read ? "" : "unread"}">
+      <div class="card-top">
+        <div class="pill-row">
+          ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
+          ${gamePills || (c.is_global_impact ? `<span class="pill pill-global">All Games (Engine)</span>` : "")}
+          ${c.shader_chain_changed ? `<span class="pill pill-shader">Rebuilds Shaders</span>` : ""}
+          <span class="pill pill-cat">${esc(c.category)}</span>
+        </div>
+        <span class="card-time" title="${esc(c.date)}">${relativeTime(c.date)}</span>
+      </div>
+
+      <h3 class="card-title">${esc(c.headline)}</h3>
+      <p class="card-desc">${esc(c.summary)}</p>
+
+      <div class="card-actions">
+        <button class="btn-link" data-toggle-tech="${esc(c.sha)}">
+          Technical details (${c.files ? c.files.length : 0} files)
+        </button>
+        <div class="card-actions-right">
+          <a class="btn-link" href="${esc(c.html_url)}" target="_blank" rel="noopener">GitHub ↗</a>
+          <button class="btn-link" data-read-toggle="${esc(c.sha)}" data-is-read="${c.is_read}">
+            ${c.is_read ? "Mark unread" : "Mark read"}
+          </button>
+        </div>
+      </div>
+
+      <div class="tech-box hidden" id="tech-${esc(c.sha)}">
+        <pre class="tech-commit">${esc(c.short_sha)} · ${esc(c.author)}\n${esc(c.subject)}${c.body ? "\n\n" + esc(c.body) : ""}</pre>
+        ${filesHtml}
+      </div>
+    </article>
+  `;
+}
+
+function switchTab(tabName) {
+  state.tab = tabName;
+  $("mainTabs").querySelectorAll(".tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.tab === tabName);
+  });
+  renderAll();
+}
+
+function openPicker() {
+  $("gamePicker").classList.remove("hidden");
+  $("pickerInput").focus();
+  renderPickerResults();
+}
+
+function wireEvents() {
+  $("syncBtn").addEventListener("click", async () => {
+    state.syncing = true;
+    renderAll();
+    await apiPost("/api/sync", {});
+    await loadGamesRegistry();
+    await loadFeed();
+  });
+
+  $("markAllReadBtn").addEventListener("click", async () => {
+    await apiPost("/api/mark-read", {});
+    loadFeed();
+  });
+
+  $("statUnreadCard").addEventListener("click", () => {
+    state.unreadOnly = !state.unreadOnly;
+    switchTab("all");
+  });
+
+  $("statGamesCard").addEventListener("click", () => {
+    state.unreadOnly = false;
+    switchTab("games");
+  });
+
+  $("statShaderCard").addEventListener("click", () => {
+    state.unreadOnly = false;
+    switchTab("shader");
+  });
+
+  $("mainTabs").querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => switchTab(tab.dataset.tab));
+  });
+
+  let searchTimer = null;
+  $("searchInput").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.search = e.target.value;
+      renderMainContent();
+    }, 150);
+  });
+
+  $("clearFilterBtn").addEventListener("click", () => {
+    state.selectedGame = "";
+    state.unreadOnly = false;
+    renderAll();
+  });
+
+  $("includeGlobalToggle").addEventListener("change", (e) => {
+    state.includeGlobalInWatchlist = e.target.checked;
+    renderMainContent();
+  });
+
+  // Picker controls
+  $("openPickerBtn").addEventListener("click", () => {
+    if ($("gamePicker").classList.contains("hidden")) {
+      openPicker();
+    } else {
+      $("gamePicker").classList.add("hidden");
+    }
+  });
+
+  $("closePickerBtn").addEventListener("click", () => {
+    $("gamePicker").classList.add("hidden");
+  });
+
+  $("pickerInput").addEventListener("input", renderPickerResults);
+
+  $("pickerPlatformPills").querySelectorAll(".mini-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      $("pickerPlatformPills").querySelectorAll(".mini-pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      state.pickerPlatform = pill.dataset.plat;
+      renderPickerResults();
+    });
+  });
+
+  // Settings Modal
+  $("settingsBtn").addEventListener("click", () => {
+    const s = state.settings || {};
+    $("setRepo").value = s.repo || "seedds/nxnative";
+    $("setBranch").value = s.branch || "main";
+    $("setToken").value = "";
+    $("setToken").placeholder = s.has_token
+      ? "Token saved (leave blank to keep)"
+      : "ghp_... (unlocks 5,000 req/hr)";
+    $("setPoll").value = s.poll_minutes || "10";
+    $("setNotify").checked = s.macos_notifications !== "false";
+    $("settingsModal").classList.remove("hidden");
+  });
+
+  $("closeSettingsBtn").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
+  $("settingsModal").addEventListener("click", (e) => {
+    if (e.target === $("settingsModal")) $("settingsModal").classList.add("hidden");
+  });
+
+  $("settingsForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const tokenVal = $("setToken").value.trim();
+    await apiPost("/api/settings", {
+      repo: $("setRepo").value.trim(),
+      branch: $("setBranch").value.trim(),
+      github_token: tokenVal ? tokenVal : "__KEEP__",
+      poll_minutes: $("setPoll").value.trim(),
+      macos_notifications: $("setNotify").checked ? "true" : "false",
+    });
+    $("settingsModal").classList.add("hidden");
+    await apiPost("/api/sync", {});
+    await loadGamesRegistry();
+    await loadFeed();
+  });
+
+  $("refreshGamesBtn").addEventListener("click", async () => {
+    $("settingsModal").classList.add("hidden");
+    state.syncing = true;
+    renderAll();
+    await apiPost("/api/sync", { force_games: true });
+    await loadGamesRegistry();
+    await loadFeed();
+  });
+}
+
+(async function init() {
+  wireEvents();
+  await loadGamesRegistry();
+  await loadFeed();
+})();

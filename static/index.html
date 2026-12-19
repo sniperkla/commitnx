@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NXNative News</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <!-- Minimal Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">NX</div>
+        <div>
+          <h1>NXNative News</h1>
+          <p class="brand-sub" id="syncStatusText">Checking updates…</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn btn-ghost" id="markAllReadBtn" title="Mark all updates as read">
+          ✓ Mark Read
+        </button>
+        <button class="btn btn-primary" id="syncBtn">
+          <span class="spinner hidden" id="syncSpinner"></span>
+          <span id="syncBtnLabel">Refresh</span>
+        </button>
+        <button class="btn-icon" id="settingsBtn" title="Settings" aria-label="Settings">
+          ⚙
+        </button>
+      </div>
+    </header>
+
+    <!-- Instant 3-Second Answer Hero -->
+    <section class="hero" id="heroSection">
+      <div class="hero-cards">
+        <div class="hero-stat" id="statUnreadCard">
+          <span class="stat-label">New Commits</span>
+          <strong class="stat-value" id="statUnread">0</strong>
+          <span class="stat-sub" id="statUnreadSub">Since last check</span>
+        </div>
+
+        <div class="hero-stat" id="statGamesCard">
+          <span class="stat-label">Games Updated</span>
+          <strong class="stat-value" id="statGames">0</strong>
+          <span class="stat-sub" id="statGamesSub">Direct game fixes</span>
+        </div>
+
+        <div class="hero-stat" id="statShaderCard">
+          <span class="stat-label">Shader Rebuild?</span>
+          <strong class="stat-value" id="statShader">No</strong>
+          <span class="stat-sub" id="statShaderSub">Fast update</span>
+        </div>
+      </div>
+
+      <div class="hero-alert hidden" id="watchlistAlertBar"></div>
+    </section>
+
+    <!-- My Games Strip (Always Easy to Add/See) -->
+    <section class="my-games-bar">
+      <div class="my-games-top">
+        <div class="my-games-title">
+          <span class="section-label">My Games</span>
+          <span class="muted" id="myGamesHint">Add games you play to see if new commits affect them</span>
+        </div>
+        <button class="btn btn-soft btn-sm" id="openPickerBtn">+ Add Game</button>
+      </div>
+
+      <!-- Inline Searchable Picker (Switch 1 & Switch 2) -->
+      <div class="game-picker hidden" id="gamePicker">
+        <div class="picker-row">
+          <input
+            type="text"
+            id="pickerInput"
+            placeholder="Type a Switch 2 or Switch 1 game name (e.g. Monster Hunter, Mario, Zelda)…"
+            autocomplete="off"
+          />
+          <div class="picker-platform-pills" id="pickerPlatformPills">
+            <button type="button" class="mini-pill active" data-plat="All">All</button>
+            <button type="button" class="mini-pill" data-plat="Switch 2">Switch 2</button>
+            <button type="button" class="mini-pill" data-plat="Switch">Switch 1</button>
+          </div>
+          <button type="button" class="btn-icon btn-icon-sm" id="closePickerBtn" aria-label="Close">✕</button>
+        </div>
+        <div class="picker-results" id="pickerResults"></div>
+      </div>
+
+      <div class="tracked-pills" id="trackedPills"></div>
+    </section>
+
+    <!-- Clean 4-Tab Navigation + Search -->
+    <div class="nav-row">
+      <nav class="tabs" id="mainTabs" role="tablist">
+        <button class="tab active" data-tab="all">All News</button>
+        <button class="tab" data-tab="games">By Game</button>
+        <button class="tab" data-tab="watchlist">
+          My Games <span class="tab-count hidden" id="watchlistTabCount">0</span>
+        </button>
+        <button class="tab" data-tab="shader">Shader &amp; Core</button>
+      </nav>
+
+      <div class="search-box">
+        <input type="search" id="searchInput" placeholder="Search games or fixes…" />
+      </div>
+    </div>
+
+    <!-- Active Filter Pill (only shown when filtering by a specific game or unread) -->
+    <div class="filter-strip hidden" id="filterStrip">
+      <span id="filterStripText"></span>
+      <button class="btn-link" id="clearFilterBtn">Show all</button>
+    </div>
+
+    <div class="error-banner hidden" id="errorBanner"></div>
+
+    <!-- Sub-options for My Games tab -->
+    <div class="tab-subbar hidden" id="watchlistSubbar">
+      <label class="switch-label">
+        <input type="checkbox" id="includeGlobalToggle" checked />
+        <span>Also show global shader &amp; graphics fixes (can fix games without naming them)</span>
+      </label>
+    </div>
+
+    <!-- Main Feed / By-Game View -->
+    <main id="mainContent">
+      <div class="empty-card">Loading nxnative news…</div>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button class="btn-icon btn-icon-sm" id="closeSettingsBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="settingsForm" class="modal-body">
+        <label class="field">
+          <span>GitHub Repository</span>
+          <input type="text" id="setRepo" placeholder="seedds/nxnative" required />
+        </label>
+        <label class="field">
+          <span>Branch</span>
+          <input type="text" id="setBranch" placeholder="main" required />
+        </label>
+        <label class="field">
+          <span>GitHub Token (Optional)</span>
+          <input type="password" id="setToken" placeholder="ghp_... (unlocks 5,000 req/hr)" />
+          <small>Free read-only token prevents GitHub's 60/hr rate limit.</small>
+        </label>
+        <label class="field">
+          <span>Auto-check every (minutes)</span>
+          <input type="number" id="setPoll" min="2" max="120" value="10" />
+        </label>
+        <label class="switch-label">
+          <input type="checkbox" id="setNotify" checked />
+          <span>macOS notification when new commits arrive</span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="refreshGamesBtn">
+            Refresh Game List
+          </button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

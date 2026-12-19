@@ -1,0 +1,27 @@
+services:
+  nxnative-news:
+    build: .
+    container_name: nxnative-news
+    restart: unless-stopped
+    ports:
+      - "${NXNATIVE_NEWS_PORT:-8765}:8765"
+    environment:
+      - NXNATIVE_NEWS_HOST=0.0.0.0
+      - NXNATIVE_NEWS_PORT=8765
+      - NXNATIVE_NEWS_DB_PATH=/data/nxnative_news.db
+      - NXNATIVE_NEWS_NO_BROWSER=1
+      - NXNATIVE_REPO=${NXNATIVE_REPO:-seedds/nxnative}
+      - NXNATIVE_BRANCH=${NXNATIVE_BRANCH:-main}
+      - NXNATIVE_POLL_MINUTES=${NXNATIVE_POLL_MINUTES:-10}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+    volumes:
+      - nxnative_news_data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://' + '127.0.0.1:8765/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  nxnative_news_data:

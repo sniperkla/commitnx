@@ -1,0 +1,17 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+COPY db.py analyzer.py github_sync.py server.py ./
+COPY static/ ./static/
+
+ENV NXNATIVE_NEWS_HOST=0.0.0.0 \
+    NXNATIVE_NEWS_PORT=8765 \
+    NXNATIVE_NEWS_DB_PATH=/data/nxnative_news.db \
+    NXNATIVE_NEWS_NO_BROWSER=1 \
+    PYTHONUNBUFFERED=1
+
+VOLUME ["/data"]
+EXPOSE 8765
+
+CMD ["python3", "server.py"]
