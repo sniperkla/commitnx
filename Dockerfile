@@ -5,7 +5,7 @@ WORKDIR /app
 # Install cryptography for OpenSSL-backed AES-256-GCM secret encryption at rest
 RUN pip install --no-cache-dir cryptography
 
-COPY crypto_util.py telegram_notify.py db.py analyzer.py github_sync.py server.py ./
+COPY *.py ./
 COPY static/ ./static/
 
 ENV NXNATIVE_NEWS_HOST=0.0.0.0 \
