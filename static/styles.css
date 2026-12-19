@@ -588,6 +588,58 @@ body {
 .pill-switch1 { background: var(--blue-soft); color: var(--blue); border: none; cursor: pointer; }
 .pill-switch2 { background: var(--purple-soft); color: var(--purple); border: none; cursor: pointer; }
 .pill-global { background: var(--green-soft); color: var(--green); }
+.pill-more {
+  background: var(--card-soft);
+  color: var(--text);
+  border: 1px dashed var(--border);
+  cursor: pointer;
+}
+.pill-more:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.extra-games-box {
+  margin: 4px 0 10px;
+  padding: 10px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.extra-games-filter {
+  width: 100%;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.extra-games-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.lazy-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.spinner-dark {
+  border-color: var(--border);
+  border-top-color: var(--blue);
+}
 
 .card-time {
   font-size: 12px;

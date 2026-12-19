@@ -28,7 +28,20 @@ const state = {
   lastSyncResult: null,
 };
 
+const MAX_VISIBLE_GAME_PILLS = 6;
+const FEED_PAGE_SIZE = 15;
+const GAMES_PAGE_SIZE = 20;
+const EXTRA_GAMES_CHUNK = 50;
+
 let pollTimer = null;
+let lazyObserver = null;
+let commitMap = new Map();
+let lazyState = {
+  mode: "", // feed | games
+  items: [],
+  rendered: 0,
+  lastBucket: "",
+};
 const $ = (id) => document.getElementById(id);
 
 function esc(str) {
@@ -116,6 +129,7 @@ async function loadFeed() {
   try {
     const data = await apiGet("/api/feed");
     state.commits = data.commits || [];
+    commitMap = new Map(state.commits.map((c) => [c.sha, c]));
     state.watchlist = data.watchlist || [];
     state.digest = data.digest || null;
     state.settings = data.settings || {};
@@ -498,7 +512,15 @@ function getFilteredCommits() {
   });
 }
 
+function disconnectLazyObserver() {
+  if (lazyObserver) {
+    lazyObserver.disconnect();
+    lazyObserver = null;
+  }
+}
+
 function renderMainContent() {
+  disconnectLazyObserver();
   $("watchlistSubbar").classList.toggle("hidden", state.tab !== "watchlist");
   const container = $("mainContent");
 
@@ -511,7 +533,6 @@ function renderMainContent() {
         }</button>
       </div>
     `;
-    $("emptyAddGameBtn").addEventListener("click", () => requireLoginOrRun(openPicker));
     return;
   }
 
@@ -526,6 +547,127 @@ function renderMainContent() {
   } else {
     renderFeedView(container, commits);
   }
+}
+
+function initLazyContainer(container, mode, items) {
+  lazyState = {
+    mode,
+    items,
+    rendered: 0,
+    lastBucket: "",
+  };
+
+  container.innerHTML = `
+    <div id="lazyItemsRoot"></div>
+    <div class="lazy-loader hidden" id="lazySentinel">
+      <div class="inline-row">
+        <span class="spinner spinner-dark"></span>
+        <span id="lazyStatusText">Loading more…</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="lazyLoadMoreBtn">Load more</button>
+    </div>
+  `;
+
+  appendNextLazyBatch();
+
+  const sentinel = $("lazySentinel");
+  if (sentinel && "IntersectionObserver" in window) {
+    lazyObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          appendNextLazyBatch();
+        }
+      },
+      { rootMargin: "250px" }
+    );
+    lazyObserver.observe(sentinel);
+  }
+}
+
+function appendNextLazyBatch() {
+  const root = $("lazyItemsRoot");
+  const sentinel = $("lazySentinel");
+  if (!root || !sentinel) return;
+
+  const pageSize = lazyState.mode === "games" ? GAMES_PAGE_SIZE : FEED_PAGE_SIZE;
+  const total = lazyState.items.length;
+  if (lazyState.rendered >= total) {
+    sentinel.classList.add("hidden");
+    disconnectLazyObserver();
+    return;
+  }
+
+  const nextItems = lazyState.items.slice(lazyState.rendered, lazyState.rendered + pageSize);
+  lazyState.rendered += nextItems.length;
+
+  if (lazyState.mode === "games") {
+    root.insertAdjacentHTML("beforeend", nextItems.map(renderGameGroupCard).join(""));
+  } else {
+    for (const c of nextItems) {
+      const bucket = dateBucket(c.date);
+      if (bucket !== lazyState.lastBucket) {
+        lazyState.lastBucket = bucket;
+        root.insertAdjacentHTML(
+          "beforeend",
+          `<div class="date-group-title">${bucket}</div><div class="feed-list"></div>`
+        );
+      }
+      const lists = root.querySelectorAll(".feed-list");
+      const targetList = lists[lists.length - 1];
+      if (targetList) {
+        targetList.insertAdjacentHTML("beforeend", renderNewsCard(c));
+      }
+    }
+  }
+
+  const remaining = total - lazyState.rendered;
+  if (remaining > 0) {
+    const noun = lazyState.mode === "games" ? "games" : "updates";
+    $("lazyStatusText").textContent = `Showing ${lazyState.rendered} of ${total} ${noun}`;
+    $("lazyLoadMoreBtn").textContent = `Load ${Math.min(pageSize, remaining)} more`;
+    sentinel.classList.remove("hidden");
+  } else {
+    sentinel.classList.add("hidden");
+    disconnectLazyObserver();
+  }
+}
+
+function renderGameGroupCard(grp) {
+  const tracked = isGameTracked(grp.name, grp.title_id);
+  return `
+    <section class="game-group-card">
+      <div class="game-group-header">
+        <div class="game-group-title">
+          <h3>${esc(grp.name)}</h3>
+          <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
+          ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
+        </div>
+        <button
+          class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}"
+          data-quick-track="${esc(grp.name)}"
+          data-quick-tid="${esc(grp.title_id)}"
+        >
+          ${tracked ? "✓ Tracking" : "+ Track Game"}
+        </button>
+      </div>
+      <ul class="game-update-list">
+        ${grp.commits
+          .slice(0, 10)
+          .map(
+            (c) => `
+            <li class="game-update-item">
+              <div>
+                <strong>${esc(c.headline.replace(grp.name + " — ", ""))}</strong>
+                <p>${esc(c.summary)}</p>
+              </div>
+              <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
+            </li>
+          `
+          )
+          .join("")}
+      </ul>
+    </section>
+  `;
 }
 
 function renderByGameView(container, commits) {
@@ -549,7 +691,13 @@ function renderByGameView(container, commits) {
   }
 
   const groups = [...byGame.values()].sort((a, b) => {
+    const aTracked = isGameTracked(a.name, a.title_id) ? 0 : 1;
+    const bTracked = isGameTracked(b.name, b.title_id) ? 0 : 1;
+    if (aTracked !== bTracked) return aTracked - bTracked;
     if (a.hasUnread !== b.hasUnread) return a.hasUnread ? -1 : 1;
+    const aNamed = a.name.startsWith("Title ") ? 1 : 0;
+    const bNamed = b.name.startsWith("Title ") ? 1 : 0;
+    if (aNamed !== bNamed) return aNamed - bNamed;
     return b.commits.length - a.commits.length;
   });
 
@@ -558,117 +706,104 @@ function renderByGameView(container, commits) {
     return;
   }
 
-  container.innerHTML = groups
-    .map((grp) => {
-      const tracked = isGameTracked(grp.name, grp.title_id);
-      return `
-        <section class="game-group-card">
-          <div class="game-group-header">
-            <div class="game-group-title">
-              <h3>${esc(grp.name)}</h3>
-              <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
-              ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
-            </div>
-            <button
-              class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}"
-              data-quick-track="${esc(grp.name)}"
-              data-quick-tid="${esc(grp.title_id)}"
-            >
-              ${tracked ? "✓ Tracking" : "+ Track Game"}
-            </button>
-          </div>
-          <ul class="game-update-list">
-            ${grp.commits
-              .map(
-                (c) => `
-                <li class="game-update-item">
-                  <div>
-                    <strong>${esc(c.headline.replace(grp.name + " — ", ""))}</strong>
-                    <p>${esc(c.summary)}</p>
-                  </div>
-                  <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
-                </li>
-              `
-              )
-              .join("")}
-          </ul>
-        </section>
-      `;
-    })
-    .join("");
-
-  container.querySelectorAll("[data-quick-track]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      requireLoginOrRun(async () => {
-        await apiPost("/api/watchlist", {
-          label: btn.dataset.quickTrack,
-          title_id: btn.dataset.quickTid,
-        });
-        loadFeed();
-      });
-    });
-  });
+  initLazyContainer(container, "games", groups);
 }
 
 function renderFeedView(container, commits) {
-  const buckets = { Today: [], Yesterday: [], Earlier: [] };
-  for (const c of commits) {
-    buckets[dateBucket(c.date)].push(c);
-  }
+  initLazyContainer(container, "feed", commits);
+}
 
-  const html = ["Today", "Yesterday", "Earlier"]
-    .filter((label) => buckets[label].length > 0)
-    .map(
-      (label) => `
-      <div class="date-group-title">${label}</div>
-      <div class="feed-list">
-        ${buckets[label].map(renderNewsCard).join("")}
-      </div>
-    `
-    )
-    .join("");
-
-  container.innerHTML = html;
-
-  container.querySelectorAll("[data-filter-game]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.selectedGame = btn.dataset.filterGame;
-      renderAll();
-    });
-  });
-
-  container.querySelectorAll("[data-toggle-tech]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const box = $(`tech-${btn.dataset.toggleTech}`);
-      if (box) box.classList.toggle("hidden");
-    });
-  });
-
-  container.querySelectorAll("[data-read-toggle]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      requireLoginOrRun(async () => {
-        const sha = btn.dataset.readToggle;
-        const isRead = btn.dataset.isRead === "true";
-        if (isRead) {
-          await apiPost("/api/mark-unread", { sha });
-        } else {
-          await apiPost("/api/mark-read", { shas: [sha] });
-        }
-        loadFeed();
-      });
-    });
+function sortAffectedGames(games) {
+  return [...(games || [])].sort((a, b) => {
+    const aTracked = isGameTracked(a.name, a.title_id) ? 0 : 1;
+    const bTracked = isGameTracked(b.name, b.title_id) ? 0 : 1;
+    if (aTracked !== bTracked) return aTracked - bTracked;
+    const aNamed = a.name.startsWith("Title ") ? 1 : 0;
+    const bNamed = b.name.startsWith("Title ") ? 1 : 0;
+    if (aNamed !== bNamed) return aNamed - bNamed;
+    const aSw2 = a.platform === "Switch 2" ? 0 : 1;
+    const bSw2 = b.platform === "Switch 2" ? 0 : 1;
+    if (aSw2 !== bSw2) return aSw2 - bSw2;
+    return a.name.localeCompare(b.name);
   });
 }
 
+function renderGamePill(g) {
+  return `<button class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}" data-filter-game="${esc(
+    g.name
+  )}">${esc(g.name)}${g.platform === "Switch 2" ? " · Switch 2" : ""}</button>`;
+}
+
+function renderExtraGamesList(sha, query = "", limit = EXTRA_GAMES_CHUNK) {
+  const c = commitMap.get(sha);
+  const box = $(`extra-games-${sha}`);
+  if (!c || !box) return;
+  const listEl = box.querySelector(".extra-games-list");
+  if (!listEl) return;
+
+  const hiddenGames = sortAffectedGames(c.affected_games || []).slice(MAX_VISIBLE_GAME_PILLS);
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? hiddenGames.filter(
+        (g) => g.name.toLowerCase().includes(q) || (g.title_id || "").toLowerCase().includes(q)
+      )
+    : hiddenGames;
+
+  const shown = filtered.slice(0, limit);
+  const moreLeft = filtered.length - shown.length;
+
+  listEl.innerHTML =
+    shown.map(renderGamePill).join("") +
+    (moreLeft > 0
+      ? `<button type="button" class="pill pill-more" data-extra-more="${esc(sha)}" data-next-limit="${
+          limit + EXTRA_GAMES_CHUNK
+        }">Show ${Math.min(EXTRA_GAMES_CHUNK, moreLeft)} more (${moreLeft} left)</button>`
+      : "") +
+    (!shown.length ? `<span class="muted">No matching games in this commit.</span>` : "");
+}
+
+function toggleExtraGames(sha, btn) {
+  const box = $(`extra-games-${sha}`);
+  const c = commitMap.get(sha);
+  if (!box || !c) return;
+
+  const hiddenCount = Math.max(0, (c.affected_games || []).length - MAX_VISIBLE_GAME_PILLS);
+  const willOpen = box.classList.contains("hidden");
+  box.classList.toggle("hidden");
+
+  if (willOpen) {
+    if (!box.dataset.loaded) {
+      box.dataset.loaded = "1";
+      box.innerHTML = `
+        ${
+          hiddenCount > 15
+            ? `<input type="search" class="extra-games-filter" placeholder="Filter ${hiddenCount} more games…" data-extra-filter="${esc(
+                sha
+              )}" />`
+            : ""
+        }
+        <div class="extra-games-list"></div>
+      `;
+      renderExtraGamesList(sha, "", EXTRA_GAMES_CHUNK);
+    }
+    btn.textContent = `Hide ${hiddenCount} games`;
+  } else {
+    btn.textContent = `+${hiddenCount} more game${hiddenCount === 1 ? "" : "s"}`;
+  }
+}
+
 function renderNewsCard(c) {
-  const gamePills = (c.affected_games || [])
-    .map(
-      (g) =>
-        `<button class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}" data-filter-game="${esc(
-          g.name
-        )}">${esc(g.name)}${g.platform === "Switch 2" ? " · Switch 2" : ""}</button>`
-    )
-    .join("");
+  const sortedGames = sortAffectedGames(c.affected_games || []);
+  const visibleGames = sortedGames.slice(0, MAX_VISIBLE_GAME_PILLS);
+  const hiddenCount = Math.max(0, sortedGames.length - MAX_VISIBLE_GAME_PILLS);
+
+  const gamePills = visibleGames.map(renderGamePill).join("");
+  const moreGamesBtn =
+    hiddenCount > 0
+      ? `<button type="button" class="pill pill-more" data-toggle-games="${esc(c.sha)}">+${hiddenCount} more game${
+          hiddenCount === 1 ? "" : "s"
+        }</button>`
+      : "";
 
   const filesHtml =
     c.files && c.files.length
@@ -696,11 +831,14 @@ function renderNewsCard(c) {
         <div class="pill-row">
           ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
           ${gamePills || (c.is_global_impact ? `<span class="pill pill-global">All Games (Engine)</span>` : "")}
+          ${moreGamesBtn}
           ${c.shader_chain_changed ? `<span class="pill pill-shader">Rebuilds Shaders</span>` : ""}
           <span class="pill pill-cat">${esc(c.category)}</span>
         </div>
         <span class="card-time" title="${esc(c.date)}">${relativeTime(c.date)}</span>
       </div>
+
+      ${hiddenCount > 0 ? `<div class="extra-games-box hidden" id="extra-games-${esc(c.sha)}"></div>` : ""}
 
       <h3 class="card-title">${esc(c.headline)}</h3>
       <p class="card-desc">${esc(c.summary)}</p>
@@ -738,6 +876,70 @@ function openPicker() {
 }
 
 function wireEvents() {
+  // Single delegated handler for all lazy-loaded cards, pills, and buttons
+  $("mainContent").addEventListener("click", (e) => {
+    const target = e.target.closest("button");
+    if (!target) return;
+
+    if (target.id === "emptyAddGameBtn") {
+      requireLoginOrRun(openPicker);
+      return;
+    }
+    if (target.id === "lazyLoadMoreBtn") {
+      appendNextLazyBatch();
+      return;
+    }
+    if (target.dataset.filterGame) {
+      state.selectedGame = target.dataset.filterGame;
+      renderAll();
+      return;
+    }
+    if (target.dataset.toggleGames) {
+      toggleExtraGames(target.dataset.toggleGames, target);
+      return;
+    }
+    if (target.dataset.extraMore) {
+      const sha = target.dataset.extraMore;
+      const nextLimit = Number(target.dataset.nextLimit) || EXTRA_GAMES_CHUNK * 2;
+      const box = $(`extra-games-${sha}`);
+      const input = box ? box.querySelector(".extra-games-filter") : null;
+      renderExtraGamesList(sha, input ? input.value : "", nextLimit);
+      return;
+    }
+    if (target.dataset.toggleTech) {
+      const box = $(`tech-${target.dataset.toggleTech}`);
+      if (box) box.classList.toggle("hidden");
+      return;
+    }
+    if (target.dataset.readToggle) {
+      requireLoginOrRun(async () => {
+        const sha = target.dataset.readToggle;
+        const isRead = target.dataset.isRead === "true";
+        if (isRead) {
+          await apiPost("/api/mark-unread", { sha });
+        } else {
+          await apiPost("/api/mark-read", { shas: [sha] });
+        }
+        loadFeed();
+      });
+      return;
+    }
+    if (target.dataset.quickTrack) {
+      requireLoginOrRun(async () => {
+        await apiPost("/api/watchlist", {
+          label: target.dataset.quickTrack,
+          title_id: target.dataset.quickTid,
+        });
+        loadFeed();
+      });
+    }
+  });
+
+  $("mainContent").addEventListener("input", (e) => {
+    const input = e.target.closest("[data-extra-filter]");
+    if (!input) return;
+    renderExtraGamesList(input.dataset.extraFilter, input.value, EXTRA_GAMES_CHUNK);
+  });
   $("authBtn").addEventListener("click", async () => {
     if (state.auth.authenticated) {
       await apiPost("/api/auth/logout", {});
