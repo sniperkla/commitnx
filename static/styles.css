@@ -759,28 +759,76 @@ body {
 .modal {
   width: 100%;
   max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
+}
+
+.modal-wide {
+  max-width: 500px;
 }
 
 .modal-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   padding: 15px 18px;
   border-bottom: 1px solid var(--border);
 }
 
 .modal-header h3 { margin: 0; font-size: 16px; }
 
+.enc-badge {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green);
+  background: var(--green-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
 .modal-body {
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--card-soft);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.settings-section h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-2);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+
+.inline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .field {
@@ -791,11 +839,12 @@ body {
   font-weight: 600;
 }
 
-.field input {
+.field input,
+.field select {
   padding: 9px 11px;
   border-radius: 9px;
   border: 1px solid var(--border);
-  background: var(--card-soft);
+  background: var(--card);
   color: var(--text);
   font-size: 13px;
 }

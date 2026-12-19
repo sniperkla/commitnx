@@ -1,16 +1,22 @@
-"""SQLite persistence layer for NXNative Commit News."""
+"""SQLite persistence layer with encrypted secrets & authenticated sessions for NXNative Commit News."""
 
 import json
 import os
+import secrets
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+import crypto_util
 
 DB_PATH = os.environ.get(
     "NXNATIVE_NEWS_DB_PATH",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "nxnative_news.db"),
 )
 _lock = threading.RLock()
+
+SECRET_SETTINGS = {"github_token", "telegram_bot_token", "telegram_chat_id"}
+SESSION_TTL_DAYS = 7
 
 
 def get_conn() -> sqlite3.Connection:
@@ -72,12 +78,32 @@ def init_db() -> None:
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL,
+                    csrf_token TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
                 """
             )
             defaults = {
                 "repo": "seedds/nxnative",
                 "branch": "main",
                 "github_token": "",
+                "telegram_enabled": "false",
+                "telegram_mode": "priority",
+                "telegram_bot_token": "",
+                "telegram_chat_id": "",
                 "poll_minutes": "10",
                 "macos_notifications": "true",
                 "last_sync": "",
@@ -90,17 +116,35 @@ def init_db() -> None:
                     "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
                     (k, v),
                 )
+
+            # Auto-encrypt any legacy plaintext secrets in SQLite
+            for skey in SECRET_SETTINGS:
+                row = conn.execute("SELECT value FROM settings WHERE key = ?", (skey,)).fetchone()
+                if row and row["value"] and not row["value"].startswith("enc:v1:"):
+                    enc = crypto_util.encrypt_secret(row["value"], aad=skey)
+                    conn.execute("UPDATE settings SET value = ? WHERE key = ?", (enc, skey))
+
             conn.commit()
         finally:
             conn.close()
 
 
-def get_settings() -> dict:
+def get_settings(decrypt_secrets: bool = True) -> dict:
     with _lock:
         conn = get_conn()
         try:
             rows = conn.execute("SELECT key, value FROM settings").fetchall()
-            return {r["key"]: r["value"] for r in rows}
+            out = {}
+            for r in rows:
+                k, v = r["key"], r["value"]
+                if k in SECRET_SETTINGS and decrypt_secrets and v:
+                    try:
+                        out[k] = crypto_util.decrypt_secret(v, aad=k)
+                    except Exception:
+                        out[k] = ""
+                else:
+                    out[k] = v
+            return out
         finally:
             conn.close()
 
@@ -110,15 +154,140 @@ def update_settings(updates: dict) -> None:
         conn = get_conn()
         try:
             for k, v in updates.items():
+                val = str(v)
+                if k in SECRET_SETTINGS and val:
+                    val = crypto_util.encrypt_secret(val, aad=k)
                 conn.execute(
                     "INSERT INTO settings (key, value) VALUES (?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (k, str(v)),
+                    (k, val),
                 )
             conn.commit()
         finally:
             conn.close()
 
+
+# ---- Users & Sessions ----
+
+def has_any_user() -> bool:
+    with _lock:
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
+            return bool(row and row["cnt"] > 0)
+        finally:
+            conn.close()
+
+
+def create_user(username: str, password: str) -> dict:
+    uname = username.strip().lower()
+    now = datetime.now(timezone.utc).isoformat()
+    pw_hash = crypto_util.hash_password(password)
+    with _lock:
+        conn = get_conn()
+        try:
+            conn.execute(
+                "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                (uname, pw_hash, now),
+            )
+            conn.commit()
+            row = conn.execute(
+                "SELECT id, username, created_at FROM users WHERE username = ?", (uname,)
+            ).fetchone()
+            return dict(row)
+        finally:
+            conn.close()
+
+
+def ensure_env_admin(username: str, password: str) -> None:
+    """Create admin from env vars if no user exists yet."""
+    if not username or not password:
+        return
+    if not has_any_user():
+        create_user(username, password)
+
+
+def authenticate_user(username: str, password: str) -> dict | None:
+    uname = username.strip().lower()
+    with _lock:
+        conn = get_conn()
+        try:
+            row = conn.execute(
+                "SELECT id, username, password_hash FROM users WHERE username = ?", (uname,)
+            ).fetchone()
+            if not row:
+                # Constant-ish work even when username doesn't exist
+                crypto_util.hash_password("dummy-timing-pad")
+                return None
+            if not crypto_util.verify_password(password, row["password_hash"]):
+                return None
+            return {"id": row["id"], "username": row["username"]}
+        finally:
+            conn.close()
+
+
+def create_session(user_id: int) -> tuple[str, str]:
+    """Create a session in SQLite (storing only SHA-256 token hash). Returns (raw_token, csrf_token)."""
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = crypto_util.hash_session_token(raw_token)
+    csrf_token = secrets.token_urlsafe(24)
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(days=SESSION_TTL_DAYS)
+    with _lock:
+        conn = get_conn()
+        try:
+            conn.execute(
+                "DELETE FROM sessions WHERE expires_at < ?", (now.isoformat(),)
+            )
+            conn.execute(
+                """
+                INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (token_hash, user_id, csrf_token, expires.isoformat(), now.isoformat()),
+            )
+            conn.commit()
+            return raw_token, csrf_token
+        finally:
+            conn.close()
+
+
+def get_session(raw_token: str) -> dict | None:
+    if not raw_token:
+        return None
+    token_hash = crypto_util.hash_session_token(raw_token)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _lock:
+        conn = get_conn()
+        try:
+            row = conn.execute(
+                """
+                SELECT s.user_id, s.csrf_token, s.expires_at, u.username
+                FROM sessions s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.token_hash = ? AND s.expires_at > ?
+                """,
+                (token_hash, now_iso),
+            ).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+
+def delete_session(raw_token: str) -> None:
+    if not raw_token:
+        return
+    token_hash = crypto_util.hash_session_token(raw_token)
+    with _lock:
+        conn = get_conn()
+        try:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+            conn.commit()
+        finally:
+            conn.close()
+
+
+# ---- Games & Commits ----
 
 def upsert_games(games: list[dict]) -> None:
     now = datetime.now(timezone.utc).isoformat()
@@ -195,7 +364,6 @@ def get_commits_missing_details(limit: int = 25) -> list[dict]:
 
 
 def upsert_commit(commit: dict) -> bool:
-    """Insert or update a commit. Returns True if newly inserted."""
     now = datetime.now(timezone.utc).isoformat()
     with _lock:
         conn = get_conn()

@@ -326,23 +326,38 @@ def sync_commits(per_page: int = 30, notify: bool = False) -> dict:
     now_iso = datetime.now(timezone.utc).isoformat()
     db.update_settings({"last_sync": now_iso})
 
-    if notify and not is_initial_sync and new_commits and settings.get("macos_notifications") == "true":
-        game_names = []
-        shader_hit = False
-        for c in new_commits:
-            if c.get("shader_chain_changed"):
-                shader_hit = True
-            for g in c.get("affected_games", []):
-                if g["name"] not in game_names:
-                    game_names.append(g["name"])
-        subtitle = f"{len(new_commits)} new nxnative commit{'s' if len(new_commits) != 1 else ''}"
-        if game_names:
-            body_text = f"Games updated: {', '.join(game_names[:3])}"
-        elif shader_hit:
-            body_text = "Shader chain changed — next rebuild will re-translate shaders."
-        else:
-            body_text = new_commits[0]["headline"]
-        _send_macos_notification("NXNative Commit News", subtitle, body_text)
+    if notify and not is_initial_sync and new_commits:
+        if settings.get("macos_notifications") == "true":
+            game_names = []
+            shader_hit = False
+            for c in new_commits:
+                if c.get("shader_chain_changed"):
+                    shader_hit = True
+                for g in c.get("affected_games", []):
+                    if g["name"] not in game_names:
+                        game_names.append(g["name"])
+            subtitle = f"{len(new_commits)} new nxnative commit{'s' if len(new_commits) != 1 else ''}"
+            if game_names:
+                body_text = f"Games updated: {', '.join(game_names[:3])}"
+            elif shader_hit:
+                body_text = "Shader chain changed — next rebuild will re-translate shaders."
+            else:
+                body_text = new_commits[0]["headline"]
+            _send_macos_notification("NXNative Commit News", subtitle, body_text)
+
+        if settings.get("telegram_enabled") == "true":
+            bot_token = settings.get("telegram_bot_token", "").strip()
+            chat_id = settings.get("telegram_chat_id", "").strip()
+            mode = settings.get("telegram_mode", "priority").strip().lower()
+            if bot_token and chat_id:
+                import telegram_notify
+
+                watchlist = db.get_watchlist()
+                html_msg, is_priority = telegram_notify.build_commit_alert_html(
+                    new_commits, watchlist, repo
+                )
+                if html_msg and (mode == "all" or is_priority):
+                    telegram_notify.send_telegram_message(bot_token, chat_id, html_msg)
 
     return {
         "ok": True,

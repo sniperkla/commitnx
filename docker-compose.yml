@@ -1,21 +1,27 @@
 services:
-  nxnative-news:
+  nxcommit:
     build: .
-    container_name: nxnative-news
+    container_name: nxcommit
     restart: unless-stopped
-    ports:
-      - "${NXNATIVE_NEWS_PORT:-8765}:8765"
     environment:
       - NXNATIVE_NEWS_HOST=0.0.0.0
       - NXNATIVE_NEWS_PORT=8765
       - NXNATIVE_NEWS_DB_PATH=/data/nxnative_news.db
       - NXNATIVE_NEWS_NO_BROWSER=1
+      - NXNATIVE_SECURE_COOKIES=${NXNATIVE_SECURE_COOKIES:-1}
+      - NXNATIVE_MASTER_KEY=${NXNATIVE_MASTER_KEY:-}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - NXNATIVE_REPO=${NXNATIVE_REPO:-seedds/nxnative}
       - NXNATIVE_BRANCH=${NXNATIVE_BRANCH:-main}
       - NXNATIVE_POLL_MINUTES=${NXNATIVE_POLL_MINUTES:-10}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
     volumes:
-      - nxnative_news_data:/data
+      - nxcommit_data:/data
+    networks:
+      - proxy-net
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://' + '127.0.0.1:8765/health', timeout=3)"]
       interval: 30s
@@ -23,5 +29,9 @@ services:
       retries: 3
       start_period: 10s
 
+networks:
+  proxy-net:
+    external: true
+
 volumes:
-  nxnative_news_data:
+  nxcommit_data:

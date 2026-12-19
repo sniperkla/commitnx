@@ -19,16 +19,17 @@
       </div>
 
       <div class="header-actions">
-        <button class="btn btn-ghost" id="markAllReadBtn" title="Mark all updates as read">
+        <button class="btn btn-ghost hidden" id="markAllReadBtn" title="Mark all updates as read">
           ✓ Mark Read
         </button>
-        <button class="btn btn-primary" id="syncBtn">
+        <button class="btn btn-primary hidden" id="syncBtn">
           <span class="spinner hidden" id="syncSpinner"></span>
           <span id="syncBtnLabel">Refresh</span>
         </button>
-        <button class="btn-icon" id="settingsBtn" title="Settings" aria-label="Settings">
+        <button class="btn-icon hidden" id="settingsBtn" title="Settings &amp; Telegram Alerts" aria-label="Settings">
           ⚙
         </button>
+        <button class="btn btn-soft" id="authBtn">Log In</button>
       </div>
     </header>
 
@@ -57,7 +58,7 @@
       <div class="hero-alert hidden" id="watchlistAlertBar"></div>
     </section>
 
-    <!-- My Games Strip (Always Easy to Add/See) -->
+    <!-- My Games Strip -->
     <section class="my-games-bar">
       <div class="my-games-top">
         <div class="my-games-title">
@@ -105,7 +106,6 @@
       </div>
     </div>
 
-    <!-- Active Filter Pill (only shown when filtering by a specific game or unread) -->
     <div class="filter-strip hidden" id="filterStrip">
       <span id="filterStripText"></span>
       <button class="btn-link" id="clearFilterBtn">Show all</button>
@@ -113,7 +113,6 @@
 
     <div class="error-banner hidden" id="errorBanner"></div>
 
-    <!-- Sub-options for My Games tab -->
     <div class="tab-subbar hidden" id="watchlistSubbar">
       <label class="switch-label">
         <input type="checkbox" id="includeGlobalToggle" checked />
@@ -121,47 +120,104 @@
       </label>
     </div>
 
-    <!-- Main Feed / By-Game View -->
     <main id="mainContent">
       <div class="empty-card">Loading nxnative news…</div>
     </main>
   </div>
 
-  <!-- Settings Modal -->
-  <div class="modal-backdrop hidden" id="settingsModal">
+  <!-- Login / First-Time Admin Setup Modal -->
+  <div class="modal-backdrop hidden" id="authModal">
     <div class="modal">
       <div class="modal-header">
-        <h3>Settings</h3>
+        <h3 id="authModalTitle">Admin Login</h3>
+        <button class="btn-icon btn-icon-sm" id="closeAuthBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="authForm" class="modal-body">
+        <p class="muted" id="authModalHint">Log in to manage tracked games, Telegram alerts, and settings.</p>
+        <div class="error-banner hidden" id="authError"></div>
+        <label class="field">
+          <span>Username</span>
+          <input type="text" id="authUsername" autocomplete="username" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="authPassword" autocomplete="current-password" required />
+          <small id="authPasswordHint" class="hidden">Minimum 10 characters. Stored with PBKDF2-SHA256 (600,000 rounds).</small>
+        </label>
+        <div class="modal-footer">
+          <span class="muted">Read-only viewing stays public</span>
+          <button type="submit" class="btn btn-primary" id="authSubmitBtn">Log In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings & Telegram Alerts Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div>
+          <h3>Settings &amp; Telegram Alerts</h3>
+          <span class="enc-badge" id="encBadge">🔒 AES-256-GCM Encrypted Secrets</span>
+        </div>
         <button class="btn-icon btn-icon-sm" id="closeSettingsBtn" aria-label="Close">✕</button>
       </div>
       <form id="settingsForm" class="modal-body">
-        <label class="field">
-          <span>GitHub Repository</span>
-          <input type="text" id="setRepo" placeholder="seedds/nxnative" required />
-        </label>
-        <label class="field">
-          <span>Branch</span>
-          <input type="text" id="setBranch" placeholder="main" required />
-        </label>
-        <label class="field">
-          <span>GitHub Token (Optional)</span>
-          <input type="password" id="setToken" placeholder="ghp_... (unlocks 5,000 req/hr)" />
-          <small>Free read-only token prevents GitHub's 60/hr rate limit.</small>
-        </label>
-        <label class="field">
-          <span>Auto-check every (minutes)</span>
-          <input type="number" id="setPoll" min="2" max="120" value="10" />
-        </label>
-        <label class="switch-label">
-          <input type="checkbox" id="setNotify" checked />
-          <span>macOS notification when new commits arrive</span>
-        </label>
+        <div class="settings-section">
+          <h4>Telegram Alerts</h4>
+          <label class="switch-label">
+            <input type="checkbox" id="setTgEnabled" />
+            <span>Enable Telegram alerts on new commits</span>
+          </label>
+          <label class="field">
+            <span>Alert Mode</span>
+            <select id="setTgMode">
+              <option value="priority">My Games &amp; Shader Chain changes only (Recommended)</option>
+              <option value="all">Every new commit batch</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Telegram Bot Token</span>
+            <input type="password" id="setTgToken" placeholder="123456:ABC-DEF... (from @BotFather)" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Telegram Chat ID</span>
+            <input type="text" id="setTgChat" placeholder="e.g. 123456789 or -100..." autocomplete="off" />
+            <small id="tgChatHint">Encrypted at rest in SQLite. Leave blank to keep saved value.</small>
+          </label>
+          <div class="inline-row">
+            <button type="button" class="btn btn-soft btn-sm" id="testTgBtn">Send Test Alert</button>
+            <span class="muted" id="testTgStatus"></span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h4>Repository &amp; Sync</h4>
+          <div class="two-col">
+            <label class="field">
+              <span>GitHub Repository</span>
+              <input type="text" id="setRepo" placeholder="seedds/nxnative" required />
+            </label>
+            <label class="field">
+              <span>Branch</span>
+              <input type="text" id="setBranch" placeholder="main" required />
+            </label>
+          </div>
+          <label class="field">
+            <span>GitHub Token (Optional)</span>
+            <input type="password" id="setToken" placeholder="ghp_... (unlocks 5,000 req/hr)" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Auto-check every (minutes)</span>
+            <input type="number" id="setPoll" min="2" max="120" value="10" />
+          </label>
+        </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="refreshGamesBtn">
             Refresh Game List
           </button>
-          <button type="submit" class="btn btn-primary">Save</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
         </div>
       </form>
     </div>

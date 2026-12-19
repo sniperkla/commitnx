@@ -2,7 +2,10 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-COPY db.py analyzer.py github_sync.py server.py ./
+# Install cryptography for OpenSSL-backed AES-256-GCM secret encryption at rest
+RUN pip install --no-cache-dir cryptography
+
+COPY crypto_util.py telegram_notify.py db.py analyzer.py github_sync.py server.py ./
 COPY static/ ./static/
 
 ENV NXNATIVE_NEWS_HOST=0.0.0.0 \

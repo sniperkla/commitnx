@@ -10,6 +10,12 @@ const state = {
   watchlist: [],
   digest: null,
   settings: {},
+  auth: {
+    authenticated: false,
+    username: "",
+    csrf_token: "",
+    needs_setup: false,
+  },
   syncing: false,
   lastSyncResult: null,
 };
@@ -23,6 +29,11 @@ function esc(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function safeHttpsUrl(url) {
+  const s = String(url || "").trim();
+  return s.startsWith("https://") ? s : "#";
 }
 
 function relativeTime(isoStr) {
@@ -52,18 +63,35 @@ function dateBucket(isoStr) {
 }
 
 async function apiGet(url) {
-  const res = await fetch(url);
+  const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
 async function apiPost(url, payload = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (state.auth && state.auth.csrf_token) {
+    headers["X-CSRF-Token"] = state.auth.csrf_token;
+  }
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    headers,
     body: JSON.stringify(payload),
   });
-  return res.json();
+  const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  if (res.status === 401) {
+    openAuthModal();
+  }
+  return { status: res.status, ...data };
+}
+
+function requireLoginOrRun(fn) {
+  if (!state.auth.authenticated) {
+    openAuthModal();
+    return;
+  }
+  fn();
 }
 
 async function loadGamesRegistry() {
@@ -83,6 +111,7 @@ async function loadFeed() {
     state.watchlist = data.watchlist || [];
     state.digest = data.digest || null;
     state.settings = data.settings || {};
+    state.auth = data.auth || state.auth;
     state.syncing = Boolean(data.syncing);
     state.lastSyncResult = data.last_sync_result || null;
     renderAll();
@@ -136,8 +165,44 @@ function isGameTracked(name, titleId) {
   );
 }
 
+function renderAuthControls() {
+  const authed = Boolean(state.auth.authenticated);
+  $("markAllReadBtn").classList.toggle("hidden", !authed);
+  $("syncBtn").classList.toggle("hidden", !authed);
+  $("settingsBtn").classList.toggle("hidden", !authed);
+
+  const authBtn = $("authBtn");
+  if (authed) {
+    authBtn.textContent = `Log Out (${state.auth.username})`;
+    authBtn.className = "btn btn-ghost";
+  } else if (state.auth.needs_setup) {
+    authBtn.textContent = "Set Up Admin";
+    authBtn.className = "btn btn-primary";
+  } else {
+    authBtn.textContent = "Log In";
+    authBtn.className = "btn btn-soft";
+  }
+}
+
+function openAuthModal() {
+  const needsSetup = Boolean(state.auth.needs_setup);
+  $("authModalTitle").textContent = needsSetup ? "Create Admin Account" : "Admin Login";
+  $("authModalHint").textContent = needsSetup
+    ? "Set your one-time admin account to protect adding games and Telegram alert settings."
+    : "Log in to manage tracked games, Telegram alerts, and settings.";
+  $("authSubmitBtn").textContent = needsSetup ? "Create Admin" : "Log In";
+  $("authPasswordHint").classList.toggle("hidden", !needsSetup);
+  $("authPassword").autocomplete = needsSetup ? "new-password" : "current-password";
+  $("authError").classList.add("hidden");
+  $("authUsername").value = "";
+  $("authPassword").value = "";
+  $("authModal").classList.remove("hidden");
+  $("authUsername").focus();
+}
+
 function renderAll() {
-  // Header status
+  renderAuthControls();
+
   const s = state.settings;
   if (state.syncing) {
     $("syncStatusText").textContent = "Syncing with GitHub…";
@@ -145,6 +210,7 @@ function renderAll() {
     const bits = [`${s.repo || "seedds/nxnative"}`];
     if (s.last_sync) bits.push(`Updated ${relativeTime(s.last_sync)}`);
     if (state.knownGames.length) bits.push(`${state.knownGames.length} games indexed`);
+    if (s.telegram_enabled === "true") bits.push("Telegram ON");
     $("syncStatusText").textContent = bits.join(" · ");
   }
 
@@ -211,8 +277,12 @@ function renderHero() {
 function renderTrackedPills() {
   const container = $("trackedPills");
   const hint = $("myGamesHint");
+  const authed = Boolean(state.auth.authenticated);
+
   if (!state.watchlist.length) {
-    hint.textContent = "Add games you play to see if new commits affect them";
+    hint.textContent = authed
+      ? "Add games you play to see if new commits affect them"
+      : "Log in to add games to the watchlist & Telegram alerts";
     container.innerHTML = "";
     return;
   }
@@ -241,7 +311,7 @@ function renderTrackedPills() {
             <span>${esc(w.label)}</span>
             ${newHits > 0 ? `<span class="pill pill-new">${newHits} new</span>` : ""}
           </button>
-          <button class="chip-del" data-del-watch="${w.id}" title="Remove">✕</button>
+          ${authed ? `<button class="chip-del" data-del-watch="${w.id}" title="Remove">✕</button>` : ""}
         </span>
       `;
     })
@@ -300,10 +370,12 @@ function renderPickerResults() {
     const customBtn = $("addCustomGameBtn");
     if (customBtn) {
       customBtn.addEventListener("click", async () => {
-        await apiPost("/api/watchlist", { label: $("pickerInput").value.trim(), title_id: "" });
-        $("pickerInput").value = "";
-        $("gamePicker").classList.add("hidden");
-        loadFeed();
+        const res = await apiPost("/api/watchlist", { label: $("pickerInput").value.trim(), title_id: "" });
+        if (res.ok) {
+          $("pickerInput").value = "";
+          $("gamePicker").classList.add("hidden");
+          loadFeed();
+        }
       });
     }
     return;
@@ -326,20 +398,22 @@ function renderPickerResults() {
 
   container.querySelectorAll("[data-pick-name]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      await apiPost("/api/watchlist", {
+      const res = await apiPost("/api/watchlist", {
         label: btn.dataset.pickName,
         title_id: btn.dataset.pickTid,
       });
-      $("pickerInput").value = "";
-      $("gamePicker").classList.add("hidden");
-      loadFeed();
+      if (res.ok) {
+        $("pickerInput").value = "";
+        $("gamePicker").classList.add("hidden");
+        loadFeed();
+      }
     });
   });
 }
 
 function renderTabCounts() {
   const badge = $("watchlistTabCount");
-  const hits = (state.digest && state.digest.watchlist_hits ? state.digest.watchlist_hits.length : 0);
+  const hits = state.digest && state.digest.watchlist_hits ? state.digest.watchlist_hits.length : 0;
   if (hits > 0) {
     badge.textContent = String(hits);
     badge.classList.remove("hidden");
@@ -413,11 +487,13 @@ function renderMainContent() {
   if (state.tab === "watchlist" && !state.watchlist.length) {
     container.innerHTML = `
       <div class="empty-card">
-        You haven't added any games yet.<br /><br />
-        <button class="btn btn-primary" id="emptyAddGameBtn">+ Add Your First Game</button>
+        No games tracked yet.<br /><br />
+        <button class="btn btn-primary" id="emptyAddGameBtn">${
+          state.auth.authenticated ? "+ Add Your First Game" : "Log In to Add Games"
+        }</button>
       </div>
     `;
-    $("emptyAddGameBtn").addEventListener("click", openPicker);
+    $("emptyAddGameBtn").addEventListener("click", () => requireLoginOrRun(openPicker));
     return;
   }
 
@@ -492,7 +568,7 @@ function renderByGameView(container, commits) {
                     <strong>${esc(c.headline.replace(grp.name + " — ", ""))}</strong>
                     <p>${esc(c.summary)}</p>
                   </div>
-                  <a class="btn-link" href="${esc(c.html_url)}" target="_blank" rel="noopener">${relativeTime(c.date)}</a>
+                  <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
                 </li>
               `
               )
@@ -504,12 +580,14 @@ function renderByGameView(container, commits) {
     .join("");
 
   container.querySelectorAll("[data-quick-track]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      await apiPost("/api/watchlist", {
-        label: btn.dataset.quickTrack,
-        title_id: btn.dataset.quickTid,
+    btn.addEventListener("click", () => {
+      requireLoginOrRun(async () => {
+        await apiPost("/api/watchlist", {
+          label: btn.dataset.quickTrack,
+          title_id: btn.dataset.quickTid,
+        });
+        loadFeed();
       });
-      loadFeed();
     });
   });
 }
@@ -549,15 +627,17 @@ function renderFeedView(container, commits) {
   });
 
   container.querySelectorAll("[data-read-toggle]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const sha = btn.dataset.readToggle;
-      const isRead = btn.dataset.isRead === "true";
-      if (isRead) {
-        await apiPost("/api/mark-unread", { sha });
-      } else {
-        await apiPost("/api/mark-read", { shas: [sha] });
-      }
-      loadFeed();
+    btn.addEventListener("click", () => {
+      requireLoginOrRun(async () => {
+        const sha = btn.dataset.readToggle;
+        const isRead = btn.dataset.isRead === "true";
+        if (isRead) {
+          await apiPost("/api/mark-unread", { sha });
+        } else {
+          await apiPost("/api/mark-read", { shas: [sha] });
+        }
+        loadFeed();
+      });
     });
   });
 }
@@ -586,6 +666,12 @@ function renderNewsCard(c) {
         </ul>`
       : `<div class="muted">No file diff cached yet.</div>`;
 
+  const readBtn = state.auth.authenticated
+    ? `<button class="btn-link" data-read-toggle="${esc(c.sha)}" data-is-read="${c.is_read}">
+         ${c.is_read ? "Mark unread" : "Mark read"}
+       </button>`
+    : "";
+
   return `
     <article class="news-card ${c.is_read ? "" : "unread"}">
       <div class="card-top">
@@ -606,10 +692,8 @@ function renderNewsCard(c) {
           Technical details (${c.files ? c.files.length : 0} files)
         </button>
         <div class="card-actions-right">
-          <a class="btn-link" href="${esc(c.html_url)}" target="_blank" rel="noopener">GitHub ↗</a>
-          <button class="btn-link" data-read-toggle="${esc(c.sha)}" data-is-read="${c.is_read}">
-            ${c.is_read ? "Mark unread" : "Mark read"}
-          </button>
+          <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          ${readBtn}
         </div>
       </div>
 
@@ -636,17 +720,54 @@ function openPicker() {
 }
 
 function wireEvents() {
-  $("syncBtn").addEventListener("click", async () => {
-    state.syncing = true;
-    renderAll();
-    await apiPost("/api/sync", {});
-    await loadGamesRegistry();
+  // Auth button
+  $("authBtn").addEventListener("click", async () => {
+    if (state.auth.authenticated) {
+      await apiPost("/api/auth/logout", {});
+      state.auth = { authenticated: false, username: "", csrf_token: "", needs_setup: false };
+      $("gamePicker").classList.add("hidden");
+      loadFeed();
+    } else {
+      openAuthModal();
+    }
+  });
+
+  $("closeAuthBtn").addEventListener("click", () => $("authModal").classList.add("hidden"));
+  $("authModal").addEventListener("click", (e) => {
+    if (e.target === $("authModal")) $("authModal").classList.add("hidden");
+  });
+
+  $("authForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const endpoint = state.auth.needs_setup ? "/api/auth/setup" : "/api/auth/login";
+    const res = await apiPost(endpoint, {
+      username: $("authUsername").value.trim(),
+      password: $("authPassword").value,
+    });
+    if (!res.ok) {
+      $("authError").textContent = res.error || "Authentication failed.";
+      $("authError").classList.remove("hidden");
+      return;
+    }
+    $("authModal").classList.add("hidden");
     await loadFeed();
   });
 
-  $("markAllReadBtn").addEventListener("click", async () => {
-    await apiPost("/api/mark-read", {});
-    loadFeed();
+  $("syncBtn").addEventListener("click", () => {
+    requireLoginOrRun(async () => {
+      state.syncing = true;
+      renderAll();
+      await apiPost("/api/sync", {});
+      await loadGamesRegistry();
+      await loadFeed();
+    });
+  });
+
+  $("markAllReadBtn").addEventListener("click", () => {
+    requireLoginOrRun(async () => {
+      await apiPost("/api/mark-read", {});
+      loadFeed();
+    });
   });
 
   $("statUnreadCard").addEventListener("click", () => {
@@ -688,19 +809,18 @@ function wireEvents() {
     renderMainContent();
   });
 
-  // Picker controls
+  // Picker controls (login required)
   $("openPickerBtn").addEventListener("click", () => {
-    if ($("gamePicker").classList.contains("hidden")) {
-      openPicker();
-    } else {
-      $("gamePicker").classList.add("hidden");
-    }
+    requireLoginOrRun(() => {
+      if ($("gamePicker").classList.contains("hidden")) {
+        openPicker();
+      } else {
+        $("gamePicker").classList.add("hidden");
+      }
+    });
   });
 
-  $("closePickerBtn").addEventListener("click", () => {
-    $("gamePicker").classList.add("hidden");
-  });
-
+  $("closePickerBtn").addEventListener("click", () => $("gamePicker").classList.add("hidden"));
   $("pickerInput").addEventListener("input", renderPickerResults);
 
   $("pickerPlatformPills").querySelectorAll(".mini-pill").forEach((pill) => {
@@ -712,18 +832,32 @@ function wireEvents() {
     });
   });
 
-  // Settings Modal
+  // Settings Modal (login required)
   $("settingsBtn").addEventListener("click", () => {
-    const s = state.settings || {};
-    $("setRepo").value = s.repo || "seedds/nxnative";
-    $("setBranch").value = s.branch || "main";
-    $("setToken").value = "";
-    $("setToken").placeholder = s.has_token
-      ? "Token saved (leave blank to keep)"
-      : "ghp_... (unlocks 5,000 req/hr)";
-    $("setPoll").value = s.poll_minutes || "10";
-    $("setNotify").checked = s.macos_notifications !== "false";
-    $("settingsModal").classList.remove("hidden");
+    requireLoginOrRun(() => {
+      const s = state.settings || {};
+      $("encBadge").textContent = `🔒 ${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
+      $("setRepo").value = s.repo || "seedds/nxnative";
+      $("setBranch").value = s.branch || "main";
+      $("setToken").value = "";
+      $("setToken").placeholder = s.has_token
+        ? "Saved (encrypted) — leave blank to keep"
+        : "ghp_... (unlocks 5,000 req/hr)";
+      $("setPoll").value = s.poll_minutes || "10";
+
+      $("setTgEnabled").checked = s.telegram_enabled === "true";
+      $("setTgMode").value = s.telegram_mode || "priority";
+      $("setTgToken").value = "";
+      $("setTgToken").placeholder = s.has_telegram_token
+        ? "Saved (encrypted) — leave blank to keep"
+        : "123456:ABC-DEF... (from @BotFather)";
+      $("setTgChat").value = "";
+      $("setTgChat").placeholder = s.has_telegram_chat_id
+        ? `Saved (${s.telegram_chat_hint || "encrypted"}) — leave blank to keep`
+        : "e.g. 123456789 or -100...";
+      $("testTgStatus").textContent = "";
+      $("settingsModal").classList.remove("hidden");
+    });
   });
 
   $("closeSettingsBtn").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
@@ -731,29 +865,52 @@ function wireEvents() {
     if (e.target === $("settingsModal")) $("settingsModal").classList.add("hidden");
   });
 
+  $("testTgBtn").addEventListener("click", async () => {
+    $("testTgStatus").textContent = "Sending…";
+    const tgToken = $("setTgToken").value.trim();
+    const tgChat = $("setTgChat").value.trim();
+    const res = await apiPost("/api/telegram/test", {
+      telegram_bot_token: tgToken ? tgToken : "__KEEP__",
+      telegram_chat_id: tgChat ? tgChat : "__KEEP__",
+    });
+    $("testTgStatus").textContent = res.ok ? "✓ Test alert sent!" : `✗ ${res.message || res.error}`;
+  });
+
   $("settingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const tokenVal = $("setToken").value.trim();
-    await apiPost("/api/settings", {
+    const tgTokenVal = $("setTgToken").value.trim();
+    const tgChatVal = $("setTgChat").value.trim();
+
+    const res = await apiPost("/api/settings", {
       repo: $("setRepo").value.trim(),
       branch: $("setBranch").value.trim(),
       github_token: tokenVal ? tokenVal : "__KEEP__",
       poll_minutes: $("setPoll").value.trim(),
-      macos_notifications: $("setNotify").checked ? "true" : "false",
+      telegram_enabled: $("setTgEnabled").checked ? "true" : "false",
+      telegram_mode: $("setTgMode").value,
+      telegram_bot_token: tgTokenVal ? tgTokenVal : "__KEEP__",
+      telegram_chat_id: tgChatVal ? tgChatVal : "__KEEP__",
     });
+    if (!res.ok) {
+      showError(res.error || "Failed to save settings.");
+      return;
+    }
     $("settingsModal").classList.add("hidden");
     await apiPost("/api/sync", {});
     await loadGamesRegistry();
     await loadFeed();
   });
 
-  $("refreshGamesBtn").addEventListener("click", async () => {
-    $("settingsModal").classList.add("hidden");
-    state.syncing = true;
-    renderAll();
-    await apiPost("/api/sync", { force_games: true });
-    await loadGamesRegistry();
-    await loadFeed();
+  $("refreshGamesBtn").addEventListener("click", () => {
+    requireLoginOrRun(async () => {
+      $("settingsModal").classList.add("hidden");
+      state.syncing = true;
+      renderAll();
+      await apiPost("/api/sync", { force_games: true });
+      await loadGamesRegistry();
+      await loadFeed();
+    });
   });
 }
 
