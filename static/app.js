@@ -102,24 +102,63 @@ function dateBucket(isoStr) {
   return "Earlier";
 }
 
-async function apiGet(url) {
-  const res = await fetch(url, { credentials: "same-origin" });
+let appToken = (document.querySelector('meta[name="nx-app-token"]') || {}).content || "";
+
+async function refreshAppToken() {
+  try {
+    const res = await fetch("/", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) return false;
+    const html = await res.text();
+    const m = html.match(/<meta\s+name="nx-app-token"\s+content="([^"]+)"/i);
+    if (m && m[1] && m[1] !== "__NX_APP_TOKEN__") {
+      appToken = m[1];
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function internalApiHeaders(extra = {}) {
+  return {
+    "X-Requested-With": "NXNativeWebApp",
+    "X-App-Token": appToken,
+    ...extra,
+  };
+}
+
+async function apiGet(url, _retried = false) {
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    headers: internalApiHeaders(),
+  });
+  if (res.status === 403 && !_retried) {
+    const errData = await res.json().catch(() => ({}));
+    if (errData.code === "TOKEN_EXPIRED" && (await refreshAppToken())) {
+      return apiGet(url, true);
+    }
+    throw new Error(`HTTP ${res.status}`);
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
-async function apiPost(url, payload = {}) {
-  const headers = { "Content-Type": "application/json" };
+async function apiPost(url, payload = {}, _retried = false) {
+  const extra = { "Content-Type": "application/json" };
   if (state.auth && state.auth.csrf_token) {
-    headers["X-CSRF-Token"] = state.auth.csrf_token;
+    extra["X-CSRF-Token"] = state.auth.csrf_token;
   }
   const res = await fetch(url, {
     method: "POST",
     credentials: "same-origin",
-    headers,
+    headers: internalApiHeaders(extra),
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  if (res.status === 403 && data.code === "TOKEN_EXPIRED" && !_retried) {
+    if (await refreshAppToken()) {
+      return apiPost(url, payload, true);
+    }
+  }
   if (res.status === 401) {
     openAuthModal("login");
   }

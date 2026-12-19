@@ -179,12 +179,70 @@ class NewsHandler(BaseHTTPRequestHandler):
     def _send_security_headers(self) -> None:
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", "same-origin")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; "
             "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
         )
+
+    def _request_host(self) -> str:
+        fwd = (self.headers.get("X-Forwarded-Host") or "").split(",")[0].strip()
+        raw = fwd or (self.headers.get("Host") or "").strip()
+        return raw.split(":")[0].lower()
+
+    def _is_same_origin_header(self, url_value: str) -> bool:
+        if not url_value:
+            return False
+        try:
+            hdr_host = (urllib.parse.urlparse(url_value).hostname or "").lower()
+        except Exception:
+            return False
+        req_host = self._request_host()
+        return bool(hdr_host and req_host and hdr_host == req_host)
+
+    def _require_internal_api(self, is_icon: bool = False) -> bool:
+        """Block direct browser visits, curl, and cross-site calls to /api/*."""
+        fetch_mode = (self.headers.get("Sec-Fetch-Mode") or "").strip().lower()
+        fetch_dest = (self.headers.get("Sec-Fetch-Dest") or "").strip().lower()
+        fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        origin = (self.headers.get("Origin") or "").strip()
+        referer = (self.headers.get("Referer") or "").strip()
+
+        # Never allow direct browser address-bar navigation or cross-site requests
+        if fetch_mode == "navigate" or fetch_dest == "document":
+            self._send_json({"ok": False, "error": "Forbidden: internal webapp API only."}, status=403)
+            return False
+        if fetch_site and fetch_site != "same-origin":
+            self._send_json({"ok": False, "error": "Forbidden: same-origin requests only."}, status=403)
+        if origin and not self._is_same_origin_header(origin):
+            self._send_json({"ok": False, "error": "Forbidden: origin mismatch."}, status=403)
+        if referer and not self._is_same_origin_header(referer):
+            self._send_json({"ok": False, "error": "Forbidden: referer mismatch."}, status=403)
+
+        if is_icon:
+            # <img> tags cannot send custom headers; require browser same-origin signal or Referer
+            if fetch_site == "same-origin" or (referer and self._is_same_origin_header(referer)):
+                return True
+            self._send_json({"ok": False, "error": "Forbidden: internal webapp asset only."}, status=403)
+            return False
+
+        # All JSON /api/* endpoints require custom webapp header + server-signed page token
+        if self.headers.get("X-Requested-With", "").strip() != "NXNativeWebApp":
+            self._send_json({"ok": False, "error": "Forbidden: internal webapp API only."}, status=403)
+            return False
+
+        token = (self.headers.get("X-App-Token") or "").strip()
+        valid, expired = crypto_util.verify_webapp_token(token)
+        if not valid:
+            payload = {"ok": False, "error": "Forbidden: internal webapp API only."}
+            if expired:
+                payload["code"] = "TOKEN_EXPIRED"
+                payload["error"] = "Webapp token expired. Refreshing…"
+            self._send_json(payload, status=403)
+            return False
+
+        return True
 
     def _accepts_gzip(self) -> bool:
         return "gzip" in self.headers.get("Accept-Encoding", "").lower()
@@ -295,6 +353,10 @@ class NewsHandler(BaseHTTPRequestHandler):
         ctype, _ = mimetypes.guess_type(full_path)
         with open(full_path, "rb") as f:
             data = f.read()
+        is_index = rel_path == "index.html"
+        if is_index:
+            token = crypto_util.issue_webapp_token()
+            data = data.replace(b"__NX_APP_TOKEN__", token.encode("ascii"))
         self.send_response(200)
         self._send_security_headers()
         ctype = ctype or "application/octet-stream"
@@ -310,7 +372,7 @@ class NewsHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache, must-revalidate")
+        self.send_header("Cache-Control", "no-store" if is_index else "no-cache, must-revalidate")
         self.end_headers()
         self.wfile.write(data)
 
@@ -323,6 +385,8 @@ class NewsHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/api/game-icon/"):
+            if not self._require_internal_api(is_icon=True):
+                return
             tid = path[len("/api/game-icon/"):].strip()
             qs = urllib.parse.parse_qs(parsed.query)
             game_name = (qs.get("n", [""])[0] or "")[:80]
@@ -331,10 +395,14 @@ class NewsHandler(BaseHTTPRequestHandler):
             self._send_security_headers()
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", f"public, max-age={max_age}")
+            self.send_header("Cache-Control", f"private, max-age={max_age}")
             self.end_headers()
             self.wfile.write(data)
             return
+
+        if path.startswith("/api/"):
+            if not self._require_internal_api(is_icon=False):
+                return
 
         if path == "/api/auth/me":
             sess = self._get_current_session()
@@ -436,6 +504,9 @@ class NewsHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/"):
+            if not self._require_internal_api(is_icon=False):
+                return
         body = self._read_json_body()
         if body is None:
             self._send_json({"ok": False, "error": "Invalid or oversized JSON payload."}, status=400)

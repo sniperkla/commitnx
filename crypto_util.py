@@ -164,3 +164,36 @@ def mask_value(val: str) -> str:
     if len(val) <= 4:
         return "••••"
     return "••••" + val[-4:]
+
+
+def issue_webapp_token(ttl_sec: int = 86400) -> str:
+    """Issue a short-lived HMAC-SHA256 signed token embedded in index.html for internal webapp API calls."""
+    import time
+    exp = int(time.time()) + ttl_sec
+    nonce = secrets.token_urlsafe(12)
+    payload = f"{exp}.{nonce}"
+    key = _derive_subkey("webapp-api-token-v1")
+    sig = hmac.new(key, payload.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    return f"{payload}.{sig}"
+
+
+def verify_webapp_token(token: str) -> tuple[bool, bool]:
+    """Verify a webapp API token. Returns (is_valid, is_expired)."""
+    import time
+    if not token or token.count(".") != 2:
+        return False, False
+    try:
+        exp_s, nonce, sig = token.split(".", 2)
+        exp = int(exp_s)
+        if not nonce or len(sig) != 32:
+            return False, False
+        payload = f"{exp_s}.{nonce}"
+        key = _derive_subkey("webapp-api-token-v1")
+        expected = hmac.new(key, payload.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+        if not hmac.compare_digest(sig, expected):
+            return False, False
+        if int(time.time()) > exp:
+            return False, True
+        return True, False
+    except Exception:
+        return False, False
