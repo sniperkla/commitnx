@@ -57,11 +57,29 @@ function safeHttpsUrl(url) {
   return s.startsWith("https://") ? s : "#";
 }
 
-function gameIconImg(name, titleId, sizeClass = "game-ico-xs") {
+function gameIconUrl(name, titleId) {
   const tid = (titleId || "").trim().toUpperCase();
   const idPart = /^[0-9A-F]{16}$/.test(tid) ? tid : "0000000000000000";
-  const src = `/api/game-icon/${idPart}?n=${encodeURIComponent(name || "")}`;
-  return `<img class="game-ico ${sizeClass}" src="${src}" alt="" loading="lazy" decoding="async" />`;
+  return `/api/game-icon/${idPart}?n=${encodeURIComponent(name || "")}`;
+}
+
+function gameIconImg(name, titleId, sizeClass = "game-ico-xs") {
+  return `<img class="game-ico ${sizeClass}" src="${gameIconUrl(name, titleId)}" alt="" loading="lazy" decoding="async" />`;
+}
+
+function renderCardArtwork(sortedGames) {
+  if (!sortedGames || !sortedGames.length) return "";
+  const named = sortedGames.filter((g) => g.name && !g.name.startsWith("Title "));
+  const pick = named.length ? named : sortedGames;
+  if (pick.length >= 4) {
+    const tiles = pick
+      .slice(0, 4)
+      .map((g) => `<img src="${gameIconUrl(g.name, g.title_id)}" alt="" loading="lazy" decoding="async" />`)
+      .join("");
+    return `<div class="card-art card-art-grid">${tiles}</div>`;
+  }
+  const primary = pick[0];
+  return `<div class="card-art"><img src="${gameIconUrl(primary.name, primary.title_id)}" alt="${esc(primary.name)}" loading="lazy" decoding="async" /></div>`;
 }
 
 function relativeTime(isoStr) {
@@ -852,8 +870,13 @@ function renderNewsCard(c) {
 
       ${hiddenCount > 0 ? `<div class="extra-games-box hidden" id="extra-games-${esc(c.sha)}"></div>` : ""}
 
-      <h3 class="card-title">${esc(c.headline)}</h3>
-      <p class="card-desc">${esc(c.summary)}</p>
+      <div class="card-main-row">
+        ${renderCardArtwork(sortedGames)}
+        <div class="card-text-col">
+          <h3 class="card-title">${esc(c.headline)}</h3>
+          <p class="card-desc">${esc(c.summary)}</p>
+        </div>
+      </div>
 
       <div class="card-actions">
         <button class="btn-link" data-toggle-tech="${esc(c.sha)}">

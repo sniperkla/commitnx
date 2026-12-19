@@ -1,4 +1,11 @@
-"""Lazy-loaded, server-cached Nintendo Switch game icon fetcher with SVG monogram fallback."""
+"""Lazy-loaded, server-cached game artwork fetcher with multi-source fallback.
+
+Order of sources (all cached persistently under /data/icons/ and served from 'self'):
+1. On-disk cache (/data/icons/<title_id>.{jpg,png,webp})
+2. Nintendo eShop icons via blawar/titledb US.en.json (Switch 1 exact Title ID)
+3. Steam Store public search API (great for Switch 2 & multiplatform titles by name)
+4. Clean colored SVG monogram badge (never a broken image / 404)
+"""
 
 from __future__ import annotations
 
@@ -16,22 +23,32 @@ import db
 
 TITLE_ID_RE = re.compile(r"^[0-9A-F]{16}$")
 TITLEDB_URL = "https://raw.githubusercontent.com/blawar/titledb/master/US.en.json"
+STEAM_SEARCH_URL = "https://store.steampowered.com/api/storesearch/"
+WIKI_API_URL = "https://en.wikipedia.org/w/api.php"
+
 ALLOWED_ICON_HOSTS = frozenset({
     "img-eshop.cdn.nintendo.net",
     "assets.nintendo.com",
     "ec.nintendo.com",
+    "shared.akamai.steamstatic.com",
+    "cdn.akamai.steamstatic.com",
+    "shared.fastly.steamstatic.com",
+    "cdn.cloudflare.steamstatic.com",
+    "upload.wikimedia.org",
 })
 
-MAX_ICON_BYTES = 512 * 1024  # 512 KB cap
-INDEX_TTL_SEC = 7 * 86400    # refresh TitleDB icon map weekly
-MISS_TTL_SEC = 24 * 3600     # retry unmapped titles daily
+MAX_ICON_BYTES = 1024 * 1024  # 1 MB cap
+INDEX_TTL_SEC = 7 * 86400     # refresh TitleDB icon map weekly
+MISS_TTL_SEC = 12 * 3600      # retry unmapped titles every 12h
 
 _index_lock = threading.Lock()
 _icon_index: dict[str, str] = {}
 _index_loaded = False
 _index_warming = False
 
-# Curated vibrant gradients for fallback monogram badges
+# Limit concurrent external fallback lookups so bursts don't stall threads
+_fetch_sem = threading.Semaphore(4)
+
 _SWITCH1_PALETTES = [
     ("#0071e3", "#0284c7"),
     ("#0ea5e9", "#2563eb"),
@@ -68,7 +85,7 @@ def _load_index_from_disk() -> bool:
     try:
         with open(p, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict):
+        if isinstance(data, dict) and data:
             _icon_index = data
             _index_loaded = True
             return True
@@ -100,11 +117,12 @@ def _is_allowed_icon_url(url: str) -> bool:
 def _refresh_titledb_index() -> None:
     global _icon_index, _index_loaded, _index_warming
     try:
+        print("Warming TitleDB icon index…", flush=True)
         req = urllib.request.Request(
             TITLEDB_URL,
             headers={"User-Agent": "NXNativeNews/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=25) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             raw = resp.read()
         parsed = json.loads(raw.decode("utf-8", errors="replace"))
         compact: dict[str, str] = {}
@@ -113,7 +131,7 @@ def _refresh_titledb_index() -> None:
                 if not isinstance(entry, dict):
                     continue
                 tid = str(entry.get("id") or "").strip().upper()
-                icon_url = str(entry.get("iconUrl") or "").strip()
+                icon_url = str(entry.get("iconUrl") or entry.get("bannerUrl") or "").strip()
                 if TITLE_ID_RE.fullmatch(tid) and _is_allowed_icon_url(icon_url):
                     compact[tid] = icon_url
         if compact:
@@ -124,16 +142,15 @@ def _refresh_titledb_index() -> None:
             with _index_lock:
                 _icon_index = compact
                 _index_loaded = True
-    except Exception:
-        # Silently degrade to monogram fallback if offline or GitHub unavailable
-        pass
+            print(f"TitleDB icon index ready: {len(compact)} titles", flush=True)
+    except Exception as exc:
+        print(f"TitleDB icon index skipped: {exc}", flush=True)
     finally:
         with _index_lock:
             _index_warming = False
 
 
 def warm_index_async() -> None:
-    """Load cached TitleDB icon map from disk and refresh in background if stale."""
     global _index_warming
     with _index_lock:
         if not _index_loaded:
@@ -170,6 +187,14 @@ def _read_cached_icon(tid: str) -> tuple[bytes, str] | None:
     return None
 
 
+def _save_cached_icon(tid: str, data: bytes, ext: str) -> None:
+    out_path = os.path.join(_icons_dir(), f"{tid}{ext}")
+    tmp_path = out_path + ".tmp"
+    with open(tmp_path, "wb") as f:
+        f.write(data)
+    os.replace(tmp_path, out_path)
+
+
 def _is_recent_miss(tid: str) -> bool:
     p = os.path.join(_icons_dir(), f"{tid}.miss")
     if not os.path.isfile(p):
@@ -189,6 +214,95 @@ def _mark_miss(tid: str) -> None:
         pass
 
 
+def _download_allowed_image(url: str) -> tuple[bytes, str, str] | None:
+    if not _is_allowed_icon_url(url):
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "NXNativeNews/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = resp.read(MAX_ICON_BYTES + 1)
+        if len(data) <= MAX_ICON_BYTES:
+            detected = _detect_image_type(data)
+            if detected:
+                return (data, detected[0], detected[1])
+    except Exception:
+        return None
+    return None
+
+
+def _clean_game_query(game_name: str) -> str:
+    s = (game_name or "").strip()
+    if not s or s.lower().startswith("title "):
+        return ""
+    s = re.sub(r"[™®©]", "", s)
+    s = re.sub(r"\s*[-–—]\s*Nintendo Switch 2 Edition.*$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s*\+.*$", "", s)
+    return s.strip()
+
+
+def _lookup_steam_icon_url(game_name: str) -> str:
+    query = _clean_game_query(game_name)
+    if len(query) < 2:
+        return ""
+    try:
+        params = urllib.parse.urlencode({"term": query, "l": "english", "cc": "US"})
+        req = urllib.request.Request(
+            f"{STEAM_SEARCH_URL}?{params}",
+            headers={"User-Agent": "NXNativeNews/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        items = data.get("items") or []
+        if not items:
+            return ""
+        # Require a reasonable name overlap so we don't grab the wrong game
+        q_tokens = {t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) > 1}
+        for item in items[:3]:
+            iname = str(item.get("name") or "")
+            i_tokens = {t for t in re.findall(r"[a-z0-9]+", iname.lower()) if len(t) > 1}
+            if q_tokens and len(q_tokens & i_tokens) >= max(1, len(q_tokens) // 2):
+                appid = item.get("id")
+                if isinstance(appid, int) and appid > 0:
+                    return f"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg"
+                tiny = str(item.get("tiny_image") or "")
+                if _is_allowed_icon_url(tiny):
+                    return tiny
+    except Exception:
+        return ""
+    return ""
+
+
+def _lookup_wiki_thumb_url(game_name: str) -> str:
+    query = _clean_game_query(game_name)
+    if len(query) < 2:
+        return ""
+    try:
+        params = urllib.parse.urlencode({
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": f"{query} video game",
+            "gsrlimit": "2",
+            "prop": "pageimages",
+            "piprop": "thumbnail",
+            "pithumbsize": "320",
+            "format": "json",
+        })
+        req = urllib.request.Request(
+            f"{WIKI_API_URL}?{params}",
+            headers={"User-Agent": "NXNativeNews/1.0 (self-hosted commit tracker)"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        pages = (data.get("query") or {}).get("pages") or {}
+        for page in pages.values():
+            thumb = (page.get("thumbnail") or {}).get("source", "")
+            if _is_allowed_icon_url(thumb):
+                return thumb
+    except Exception:
+        return ""
+    return ""
+
+
 def _extract_initials(game_name: str, tid: str) -> str:
     clean = re.sub(r"[™®©:\-–—/|()\[\]]+", " ", (game_name or "").strip())
     words = [w for w in clean.split() if w and w.lower() not in ("the", "of", "and", "a", "an", "for", "edition", "switch", "nintendo")]
@@ -206,18 +320,18 @@ def render_monogram_svg(tid: str, game_name: str = "") -> bytes:
     c1, c2 = palettes[seed[0] % len(palettes)]
     initials = html.escape(_extract_initials(game_name, tid))
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
         "<defs>"
-        f'<linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">'
+        '<linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">'
         f'<stop offset="0%" stop-color="{c1}"/>'
         f'<stop offset="100%" stop-color="{c2}"/>'
         "</linearGradient>"
         "</defs>"
-        '<rect width="48" height="48" rx="11" fill="url(#g)"/>'
-        '<rect x="1" y="1" width="46" height="46" rx="10" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>'
-        f'<text x="24" y="30" text-anchor="middle" fill="#ffffff" '
+        '<rect width="64" height="64" rx="14" fill="url(#g)"/>'
+        '<rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>'
+        '<text x="32" y="40" text-anchor="middle" fill="#ffffff" '
         'font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" '
-        f'font-size="18" font-weight="800" letter-spacing="-0.5">{initials}</text>'
+        f'font-size="24" font-weight="800" letter-spacing="-0.5">{initials}</text>'
         "</svg>"
     )
     return svg.encode("utf-8")
@@ -227,7 +341,7 @@ def get_game_icon(title_id: str, game_name: str = "") -> tuple[bytes, str, int]:
     """Return (bytes, content_type, cache_max_age_sec) for a game Title ID."""
     tid = (title_id or "").strip().upper()
     if not TITLE_ID_RE.fullmatch(tid):
-        return (render_monogram_svg("0100000000000000", game_name), "image/svg+xml; charset=utf-8", 3600)
+        return (render_monogram_svg("0100000000000000", game_name), "image/svg+xml; charset=utf-8", 300)
 
     cached = _read_cached_icon(tid)
     if cached:
@@ -235,28 +349,40 @@ def get_game_icon(title_id: str, game_name: str = "") -> tuple[bytes, str, int]:
 
     warm_index_async()
 
-    with _index_lock:
-        icon_url = _icon_index.get(tid, "")
-        index_ready = _index_loaded
-
-    if icon_url and _is_allowed_icon_url(icon_url) and not _is_recent_miss(tid):
+    if not _is_recent_miss(tid) and _fetch_sem.acquire(blocking=False):
         try:
-            req = urllib.request.Request(icon_url, headers={"User-Agent": "NXNativeNews/1.0"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = resp.read(MAX_ICON_BYTES + 1)
-            if len(data) <= MAX_ICON_BYTES:
-                detected = _detect_image_type(data)
-                if detected:
-                    ext, ctype = detected
-                    out_path = os.path.join(_icons_dir(), f"{tid}{ext}")
-                    tmp_path = out_path + ".tmp"
-                    with open(tmp_path, "wb") as f:
-                        f.write(data)
-                    os.replace(tmp_path, out_path)
-                    return (data, ctype, 604800)
-        except Exception:
-            _mark_miss(tid)
+            with _index_lock:
+                icon_url = _icon_index.get(tid, "")
 
-    # Short cache if TitleDB index is still warming up; longer cache once confirmed unmapped
-    ttl = 60 if not index_ready else 3600
-    return (render_monogram_svg(tid, game_name), "image/svg+xml; charset=utf-8", ttl)
+            # 1) Exact Nintendo eShop icon (Switch 1)
+            if icon_url:
+                dl = _download_allowed_image(icon_url)
+                if dl:
+                    _save_cached_icon(tid, dl[0], dl[1])
+                    return (dl[0], dl[2], 604800)
+
+            # 2) Steam Store artwork fallback (works for Switch 2 & Switch 1 multiplatform)
+            steam_url = _lookup_steam_icon_url(game_name)
+            if steam_url:
+                dl = _download_allowed_image(steam_url)
+                if dl:
+                    _save_cached_icon(tid, dl[0], dl[1])
+                    return (dl[0], dl[2], 604800)
+
+            # 3) Wikipedia cover thumbnail fallback (Nintendo Switch 2/1 exclusives)
+            wiki_url = _lookup_wiki_thumb_url(game_name)
+            if wiki_url:
+                dl = _download_allowed_image(wiki_url)
+                if dl:
+                    _save_cached_icon(tid, dl[0], dl[1])
+                    return (dl[0], dl[2], 604800)
+
+            # Only mark miss if TitleDB finished loading (otherwise retry once ready)
+            with _index_lock:
+                ready = _index_loaded
+            if ready:
+                _mark_miss(tid)
+        finally:
+            _fetch_sem.release()
+
+    return (render_monogram_svg(tid, game_name), "image/svg+xml; charset=utf-8", 60)
