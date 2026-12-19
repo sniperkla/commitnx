@@ -751,6 +751,18 @@ body {
   color: var(--text-2);
 }
 
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.read-more-btn {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
 .card-actions {
   margin-top: 12px;
   padding-top: 10px;
@@ -842,6 +854,30 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.game-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-group-card.is-collapsed .game-group-header {
+  margin-bottom: 0;
+}
+
+.game-group-card.is-collapsed .game-group-body {
+  display: none;
+}
+
+.game-update-extra {
+  margin-top: 8px;
+}
+
+.game-more-btn {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: center;
 }
 
 .game-update-item {

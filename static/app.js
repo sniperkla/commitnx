@@ -32,6 +32,7 @@ const MAX_VISIBLE_GAME_PILLS = 6;
 const FEED_PAGE_SIZE = 15;
 const GAMES_PAGE_SIZE = 20;
 const EXTRA_GAMES_CHUNK = 50;
+const GAME_CARD_VISIBLE_UPDATES = 3;
 
 let pollTimer = null;
 let lazyObserver = null;
@@ -661,8 +662,40 @@ function appendNextLazyBatch() {
   }
 }
 
+function renderClampedText(text, className = "") {
+  const s = String(text || "");
+  const cls = className ? `${className} clamp-2` : "clamp-2";
+  if (s.length <= 145) {
+    return `<p${className ? ` class="${className}"` : ""}>${esc(s)}</p>`;
+  }
+  return `<p class="${cls}">${esc(s)}</p><button type="button" class="btn-link read-more-btn" data-read-more="1">Read more</button>`;
+}
+
+function renderGameUpdateRow(c) {
+  const otherCount = Math.max(0, (c.affected_games || []).length - 1);
+  const cleanTitle = c.subject || c.headline.split(" — ").slice(-1)[0];
+  const sharedBadge =
+    otherCount > 0
+      ? ` <span class="pill pill-cat">+${otherCount} other game${otherCount === 1 ? "" : "s"}</span>`
+      : "";
+  return `
+    <li class="game-update-item">
+      <div>
+        <strong>${esc(cleanTitle)}${sharedBadge}</strong>
+        ${renderClampedText(c.summary)}
+      </div>
+      <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
+    </li>
+  `;
+}
+
 function renderGameGroupCard(grp) {
   const tracked = isGameTracked(grp.name, grp.title_id);
+  const totalUpdates = grp.commits.length;
+  const visible = grp.commits.slice(0, GAME_CARD_VISIBLE_UPDATES);
+  const extra = grp.commits.slice(GAME_CARD_VISIBLE_UPDATES, 25);
+  const extraCount = extra.length;
+
   return `
     <section class="game-group-card">
       <div class="game-group-header">
@@ -671,37 +704,39 @@ function renderGameGroupCard(grp) {
           <h3>${esc(grp.name)}</h3>
           <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
           ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
+          <span class="pill pill-cat">${totalUpdates} update${totalUpdates === 1 ? "" : "s"}</span>
         </div>
-        <button
-          class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}"
-          data-quick-track="${esc(grp.name)}"
-          data-quick-tid="${esc(grp.title_id)}"
-        >
-          ${tracked ? "✓ Tracking" : "+ Track Game"}
-        </button>
+        <div class="game-group-actions">
+          <button
+            class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}"
+            data-quick-track="${esc(grp.name)}"
+            data-quick-tid="${esc(grp.title_id)}"
+          >
+            ${tracked ? "✓ Tracking" : "+ Track Game"}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            data-toggle-game-card="1"
+            title="Collapse or expand this game"
+          >▾ Collapse</button>
+        </div>
       </div>
-      <ul class="game-update-list">
-        ${grp.commits
-          .slice(0, 10)
-          .map((c) => {
-            const otherCount = Math.max(0, (c.affected_games || []).length - 1);
-            const cleanTitle = c.subject || c.headline.split(" — ").slice(-1)[0];
-            const sharedBadge =
-              otherCount > 0
-                ? ` <span class="pill pill-cat">+${otherCount} other game${otherCount === 1 ? "" : "s"}</span>`
-                : "";
-            return `
-            <li class="game-update-item">
-              <div>
-                <strong>${esc(cleanTitle)}${sharedBadge}</strong>
-                <p>${esc(c.summary)}</p>
-              </div>
-              <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
-            </li>
-          `;
-          })
-          .join("")}
-      </ul>
+      <div class="game-group-body">
+        <ul class="game-update-list">
+          ${visible.map(renderGameUpdateRow).join("")}
+        </ul>
+        ${
+          extraCount > 0
+            ? `<ul class="game-update-list game-update-extra hidden">
+                 ${extra.map(renderGameUpdateRow).join("")}
+               </ul>
+               <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extraCount}">
+                 ▾ Show ${extraCount} more update${extraCount === 1 ? "" : "s"}
+               </button>`
+            : ""
+        }
+      </div>
     </section>
   `;
 }
@@ -880,7 +915,7 @@ function renderNewsCard(c) {
         ${renderCardArtwork(sortedGames)}
         <div class="card-text-col">
           <h3 class="card-title">${esc(c.headline)}</h3>
-          <p class="card-desc">${esc(c.summary)}</p>
+          ${renderClampedText(c.summary, "card-desc")}
         </div>
       </div>
 
@@ -963,6 +998,34 @@ function wireEvents() {
         }
         loadFeed();
       });
+      return;
+    }
+    if (target.dataset.readMore) {
+      const p = target.previousElementSibling;
+      if (p) {
+        const expanded = !p.classList.toggle("clamp-2");
+        target.textContent = expanded ? "Show less" : "Read more";
+      }
+      return;
+    }
+    if (target.dataset.toggleGameCard) {
+      const card = target.closest(".game-group-card");
+      if (card) {
+        const collapsed = card.classList.toggle("is-collapsed");
+        target.textContent = collapsed ? "▸ Expand" : "▾ Collapse";
+      }
+      return;
+    }
+    if (target.dataset.toggleGameMore) {
+      const body = target.closest(".game-group-body");
+      const extraList = body ? body.querySelector(".game-update-extra") : null;
+      if (extraList) {
+        const count = Number(target.dataset.toggleGameMore) || 0;
+        const isHidden = extraList.classList.toggle("hidden");
+        target.textContent = isHidden
+          ? `▾ Show ${count} more update${count === 1 ? "" : "s"}`
+          : "▴ Show fewer updates";
+      }
       return;
     }
     if (target.dataset.quickTrack) {
