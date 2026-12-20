@@ -11,6 +11,7 @@ const state = {
   categoryFilter: "All",
   dateFilter: "today", // today | 24h | 7d | all
   includeGlobalInWatchlist: true,
+  gamesScope: "recent", // recent | all
   pickerPlatform: "All",
   authMode: "login", // login | register
   page: 1,
@@ -893,8 +894,35 @@ function syncTopPager(page, totalPages, total, startIdx, endIdx, noun) {
   }
 }
 
+function syncGamesSubbar() {
+  const subbar = $("gamesSubbar");
+  if (!subbar) return;
+  subbar.classList.toggle("hidden", state.tab !== "games");
+  const pills = $("gamesScopePills");
+  if (pills) {
+    pills.querySelectorAll("[data-games-scope]").forEach((btn) => {
+      const active = btn.dataset.gamesScope === state.gamesScope;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+  const countEl = $("gamesScopeAllCount");
+  if (countEl) {
+    const total = state.knownGames.length || Number((state.settings || {}).games_count || 0);
+    countEl.textContent = total > 0 ? `(${total.toLocaleString()})` : "";
+  }
+  const hintEl = $("gamesSubbarHint");
+  if (hintEl) {
+    hintEl.textContent =
+      state.gamesScope === "all"
+        ? "Browsing all indexed games. Click All-time history on any card to load commits from GitHub."
+        : "Showing games with recent commits. Search or switch to All Games to browse the full catalog.";
+  }
+}
+
 function renderMainContent() {
   $("watchlistSubbar").classList.toggle("hidden", state.tab !== "watchlist");
+  syncGamesSubbar();
   const container = $("mainContent");
 
   if (!state.loaded || (state.syncing && !state.commits.length)) {
@@ -1473,8 +1501,12 @@ function renderGameGroupCard(grp) {
 function renderByGameView(container) {
   const q = state.search.trim().toLowerCase();
   const sg = state.selectedGame.trim().toLowerCase();
+  const isAllScope = state.gamesScope === "all";
+  const hasStrictCommitFilter = Boolean(
+    state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All"
+  );
   const hasCommitOnlyFilter = Boolean(
-    state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All" || (state.dateFilter !== "all" && state.dateFilter !== "today")
+    hasStrictCommitFilter || (state.dateFilter !== "all" && state.dateFilter !== "today")
   );
   const byGame = new Map();
 
@@ -1510,25 +1542,32 @@ function renderByGameView(container) {
     }
   }
 
-  // When searching (and no commit-only filter is active), include matching games from the full registry
-  if ((q || sg) && !hasCommitOnlyFilter) {
+  // Include games from the full registry when browsing All Games or searching
+  const includeFullCatalog = isAllScope ? !hasStrictCommitFilter : Boolean((q || sg) && !hasCommitOnlyFilter);
+  if (includeFullCatalog) {
+    if (isAllScope && !state.knownGames.length && gamesRegistryPromise) {
+      syncTopPager(1, 1, 0, 0, 0, "");
+      container.innerHTML = renderFeedSkeleton(4);
+      return;
+    }
     const term = q || sg;
     for (const g of state.knownGames) {
       const plat = g.platform || "Switch";
       if (state.platformFilter !== "All" && plat !== state.platformFilter) continue;
       const key = (g.title_id || g.name).toUpperCase();
       if (byGame.has(key)) continue;
-      const hay = `${g.name} ${g.title_id || ""}`.toLowerCase();
-      if (hay.includes(term)) {
-        byGame.set(key, {
-          name: g.name,
-          title_id: g.title_id || "",
-          platform: plat,
-          commits: [],
-          seenShas: new Set(),
-          hasUnread: false,
-        });
+      if (term) {
+        const hay = `${g.name} ${g.title_id || ""}`.toLowerCase();
+        if (!hay.includes(term)) continue;
       }
+      byGame.set(key, {
+        name: g.name,
+        title_id: g.title_id || "",
+        platform: plat,
+        commits: [],
+        seenShas: new Set(),
+        hasUnread: false,
+      });
     }
   }
 
@@ -2156,6 +2195,23 @@ function wireEvents() {
     state.page = 1;
     renderMainContent();
   });
+
+  const gamesScopePills = $("gamesScopePills");
+  if (gamesScopePills) {
+    gamesScopePills.querySelectorAll("[data-games-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.gamesScope === "all" ? "all" : "recent";
+        if (state.gamesScope === next) return;
+        state.gamesScope = next;
+        state.page = 1;
+        if (next === "all" && !state.knownGames.length) {
+          loadGamesRegistry();
+        }
+        renderMainContent();
+        requestAnimationFrame(refreshScrollMetrics);
+      });
+    });
+  }
 
   $("myGamesBtn").addEventListener("click", () => {
     requireLoginOrRun(openMyGamesModal);

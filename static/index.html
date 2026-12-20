@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NXNative News</title>
@@ -9,8 +10,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=45" />
+  <link rel="stylesheet" href="/styles.css?v=47" />
 </head>
 <body>
   <!-- Top Neon Scroll Progress Hairline -->
@@ -551,6 +554,14 @@
       </label>
     </div>
 
+    <div class="tab-subbar games-subbar hidden" id="gamesSubbar">
+      <div class="filter-group" id="gamesScopePills" role="group" aria-label="Game list scope">
+        <button type="button" class="filter-pill active" data-games-scope="recent" aria-pressed="true">Recent</button>
+        <button type="button" class="filter-pill" data-games-scope="all" aria-pressed="false">All Games <span class="scope-count" id="gamesScopeAllCount"></span></button>
+      </div>
+      <span class="muted games-subbar-hint" id="gamesSubbarHint">Showing games with recent commits. Switch to All Games to browse the full catalog.</span>
+    </div>
+
     <main id="mainContent" aria-busy="true">
       <div class="skel-card"><div class="skel-top"><div class="skel-pills"><span class="skel skel-pill skel-pill-sm"></span><span class="skel skel-pill"></span><span class="skel skel-pill"></span></div><span class="skel skel-time"></span></div><div class="skel-body"><span class="skel skel-art"></span><div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div><div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div></div>
       <div class="skel-card"><div class="skel-top"><div class="skel-pills"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div><span class="skel skel-time"></span></div><div class="skel-body"><span class="skel skel-art"></span><div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div></div><div class="skel-footer"><span class="skel skel-pill"></span><span class="skel skel-pill skel-pill-sm"></span></div></div>
@@ -766,6 +777,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=43"></script>
+  <script src="/app.js?v=44"></script>
 </body>
 </html>

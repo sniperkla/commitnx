@@ -1,5 +1,8 @@
 :root {
   color-scheme: light;
+  --font-display: "Outfit", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --bg: #f6f7f9;
   --card: #ffffff;
   --card-glass: rgba(255, 255, 255, 0.9);
@@ -124,12 +127,20 @@ body {
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /* Top Subtle Scroll Progress Hairline */
@@ -464,7 +475,7 @@ body {
 .nx-frame-stroke { stroke: var(--nx-frame); }
 .nx-frame-stroke-soft { stroke: var(--nx-frame-soft); }
 .nx-svg-label {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: 3.2px;
 }
@@ -480,20 +491,20 @@ body {
 
 /* Inside-Monitor 5-Stage Boot-to-Game Session Animations */
 .nx-boot-title {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  font-family: var(--font-display);
   font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 2px;
 }
 .nx-boot-sub {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 8.2px;
   font-weight: 700;
   letter-spacing: 1.1px;
   fill: #94a3b8;
 }
 .nx-boot-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.25px;
@@ -661,7 +672,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.8px;
@@ -1075,9 +1086,10 @@ body {
 
 .brand h1 {
   margin: 0;
-  font-size: 15.5px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--text);
   white-space: nowrap;
@@ -1325,6 +1337,7 @@ body {
 }
 
 .section-label {
+  font-family: var(--font-display);
   font-size: 14px;
   font-weight: 700;
 }
@@ -2344,6 +2357,37 @@ body {
   border-radius: 11px;
 }
 
+.games-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.games-subbar-hint {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.scope-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+@media (max-width: 640px) {
+  .games-subbar {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+  .games-subbar .filter-group {
+    width: 100%;
+  }
+  .games-subbar-hint {
+    font-size: 11px;
+  }
+}
+
 .switch-label {
   display: inline-flex;
   align-items: center;
@@ -2364,10 +2408,11 @@ body {
 
 /* Date Group Headers */
 .date-group-title {
+  font-family: var(--font-display);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.06em;
   color: var(--text-2);
   margin: 18px 0 8px 4px;
 }
@@ -2584,7 +2629,7 @@ body {
 }
 
 .card-art-fb-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.7px;
@@ -2803,7 +2848,8 @@ body {
 
 .card-title {
   margin: 0 0 5px;
-  font-size: 15px;
+  font-family: var(--font-display);
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.35;
@@ -2878,7 +2924,7 @@ body {
 }
 
 .tech-commit {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   margin: 0 0 10px;
@@ -2894,7 +2940,7 @@ body {
 }
 
 .tech-files li {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -2945,8 +2991,10 @@ body {
 
 .game-group-title h3 {
   margin: 0;
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: 16.5px;
   font-weight: 700;
+  letter-spacing: -0.015em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -3078,7 +3126,7 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-.modal-header h3 { margin: 0; font-size: 16px; }
+.modal-header h3 { margin: 0; font-family: var(--font-display); font-size: 16.5px; font-weight: 700; letter-spacing: -0.015em; }
 
 .enc-badge {
   display: inline-flex;
@@ -3113,10 +3161,11 @@ body {
 
 .settings-section h4 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.05em;
   color: var(--text-2);
 }
 
@@ -3465,7 +3514,7 @@ body {
 }
 
 .ai-md code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   padding: 1px 5px;
   border-radius: 5px;
