@@ -1532,6 +1532,7 @@ function wireEvents() {
 
       $("adminRepoSection").classList.toggle("hidden", !isAdmin);
       $("refreshGamesBtn").classList.toggle("hidden", !isAdmin);
+      $("backfill7dBtn").classList.toggle("hidden", !isAdmin);
       if (isAdmin) {
         $("setRepo").value = s.repo || "seedds/nxnative";
         $("setBranch").value = s.branch || "main";
@@ -1604,6 +1605,17 @@ function wireEvents() {
       state.syncing = true;
       renderAll();
       await apiPost("/api/sync", { force_games: true });
+      await loadGamesRegistry();
+      await loadFeed();
+    });
+  });
+
+  $("backfill7dBtn").addEventListener("click", () => {
+    requireLoginOrRun(async () => {
+      $("settingsModal").classList.add("hidden");
+      state.syncing = true;
+      renderAll();
+      await apiPost("/api/backfill", { days: 7 });
       await loadGamesRegistry();
       await loadFeed();
     });

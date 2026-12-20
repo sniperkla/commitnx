@@ -86,6 +86,19 @@ def run_sync_safe(notify: bool = False, per_page: int = 30) -> dict:
         _sync_lock.release()
 
 
+def run_backfill_safe(days: int = 7) -> dict:
+    if not _sync_lock.acquire(blocking=False):
+        return {"ok": True, "already_running": True}
+    _sync_status["running"] = True
+    try:
+        res = github_sync.backfill_commits(days=days)
+        _sync_status["last_result"] = res
+        return res
+    finally:
+        _sync_status["running"] = False
+        _sync_lock.release()
+
+
 def background_poller() -> None:
     """Single shared background poller for all users (saves GitHub API quota)."""
     time.sleep(1.0)
@@ -693,6 +706,18 @@ class NewsHandler(BaseHTTPRequestHandler):
                 github_sync.reanalyze_all_commits()
             res = run_sync_safe(notify=False, per_page=30)
             self._send_json(res)
+            return
+
+        if path == "/api/backfill":
+            sess = self._require_auth(admin_only=True)
+            if not sess:
+                return
+            try:
+                days = max(1, min(int(body.get("days", 7)), 30))
+            except (ValueError, TypeError):
+                days = 7
+            res = run_backfill_safe(days=days)
+            self._send_json(res, status=200 if res.get("ok") else 400)
             return
 
         if path == "/api/settings":

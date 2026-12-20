@@ -10,7 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import analyzer
 import db
@@ -364,6 +364,154 @@ def sync_commits(per_page: int = 30, notify: bool = False) -> dict:
     return {
         "ok": True,
         "new_count": len(new_commits),
+        "details_fetched": len(files_by_sha),
+        "games_count": len(games_registry),
+        "last_sync": now_iso,
+        "rate_limit_remaining": db.get_settings().get("rate_limit_remaining", ""),
+    }
+
+
+def backfill_commits(days: int = 7) -> dict:
+    """Backfill commits from the last N days (with file diffs and new-game detection) into SQLite."""
+    days = max(1, min(int(days), 30))
+    settings = db.get_settings()
+    repo = settings.get("repo", "seedds/nxnative").strip()
+    branch = settings.get("branch", "main").strip()
+    token = settings.get("github_token", "").strip()
+
+    since_iso = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    existing_shas = db.get_existing_commit_shas()
+    parsed_new: list[dict] = []
+    remaining: int | None = None
+
+    for page in range(1, 6):
+        params = urllib.parse.urlencode({
+            "sha": branch,
+            "since": since_iso,
+            "per_page": "100",
+            "page": str(page),
+        })
+        url = f"https://api.github.com/repos/{repo}/commits?{params}"
+        try:
+            raw, headers = _http_get(url, token=token, timeout=15)
+            remaining = _record_rate_limit(headers)
+            items = json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            err_msg = f"GitHub API HTTP {e.code}"
+            if e.code == 403:
+                err_msg = "GitHub API rate limit reached (60/hr without token). Add a GitHub token in Settings for 5,000/hr."
+            return {"ok": False, "error": err_msg}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+        if not isinstance(items, list) or not items:
+            break
+
+        for item in items:
+            sha = item.get("sha", "")
+            if not sha or sha in existing_shas:
+                continue
+            existing_shas.add(sha)
+            commit_obj = item.get("commit", {})
+            full_msg = commit_obj.get("message", "")
+            lines = full_msg.splitlines()
+            subject = lines[0].strip() if lines else "(no message)"
+            body = "\n".join(lines[1:]).strip() if len(lines) > 1 else ""
+
+            author_info = item.get("author") or {}
+            commit_author = commit_obj.get("author") or {}
+            author_name = author_info.get("login") or commit_author.get("name") or "unknown"
+            author_avatar = author_info.get("avatar_url") or ""
+            date_str = commit_author.get("date") or datetime.now(timezone.utc).isoformat()
+            html_url = item.get("html_url") or f"https://github.com/{repo}/commit/{sha}"
+
+            parsed_new.append(
+                {
+                    "sha": sha,
+                    "short_sha": sha[:7],
+                    "author": author_name,
+                    "author_avatar": author_avatar,
+                    "date": date_str,
+                    "subject": subject,
+                    "body": body,
+                    "html_url": html_url,
+                    "files": [],
+                    "details_fetched": False,
+                }
+            )
+
+        if len(items) < 100:
+            break
+
+    # Fetch file diffs in parallel (capped safely if no token or low remaining quota)
+    max_details = 300 if token else 20
+    if remaining is not None and remaining < max_details + 20:
+        max_details = max(0, remaining - 20)
+
+    shas_to_fetch = [c["sha"] for c in parsed_new[:max_details]]
+    missing_map: dict[str, dict] = {}
+    if len(shas_to_fetch) < max_details:
+        missing = db.get_commits_missing_details(limit=max_details - len(shas_to_fetch))
+        missing_map = {m["sha"]: m for m in missing if m["sha"] not in shas_to_fetch}
+        shas_to_fetch.extend(missing_map.keys())
+
+    files_by_sha: dict[str, list[dict]] = {}
+    if shas_to_fetch:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(_fetch_commit_files, repo, sha, token) for sha in shas_to_fetch]
+            for fut in concurrent.futures.as_completed(futures):
+                sha, files, d_headers = fut.result()
+                if d_headers:
+                    _record_rate_limit(d_headers)
+                if files is not None:
+                    files_by_sha[sha] = files
+
+    games_registry = db.get_all_games()
+    unknown_tids: set[str] = set()
+
+    def scan_tids(commit_dict: dict, files_list: list[dict]) -> None:
+        for f in files_list:
+            m = analyzer.GAME_PATH_RE.search(f.get("filename", ""))
+            if m:
+                tid = m.group(1).upper()
+                if tid not in games_registry or games_registry[tid]["name"].startswith("Title "):
+                    unknown_tids.add(tid)
+        for m in analyzer.TITLE_ID_RE.finditer(f"{commit_dict.get('subject', '')}\n{commit_dict.get('body', '')}"):
+            tid = m.group(1).upper()
+            if tid not in games_registry or games_registry[tid]["name"].startswith("Title "):
+                unknown_tids.add(tid)
+
+    for c in parsed_new:
+        if c["sha"] in files_by_sha:
+            c["files"] = files_by_sha[c["sha"]]
+            c["details_fetched"] = True
+        scan_tids(c, c["files"])
+
+    for sha, m in missing_map.items():
+        if sha in files_by_sha:
+            m["files"] = files_by_sha[sha]
+            m["details_fetched"] = True
+            scan_tids(m, m["files"])
+
+    if unknown_tids:
+        fetch_game_metadata_for_ids(list(unknown_tids), repo, branch)
+        games_registry = db.get_all_games()
+
+    for c in parsed_new:
+        enriched = analyzer.analyze_commit(c, games_registry)
+        db.upsert_commit(enriched)
+
+    for sha, m in missing_map.items():
+        if sha in files_by_sha:
+            enriched = analyzer.analyze_commit(m, games_registry)
+            db.upsert_commit(enriched)
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    db.update_settings({"last_sync": now_iso})
+    return {
+        "ok": True,
+        "days": days,
+        "added_count": len(parsed_new),
         "details_fetched": len(files_by_sha),
         "games_count": len(games_registry),
         "last_sync": now_iso,
