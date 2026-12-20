@@ -9,7 +9,7 @@ const state = {
   shaderOnly: false,
   platformFilter: "All", // All | Switch 2 | Switch
   categoryFilter: "All",
-  dateFilter: "today", // today | 24h | 7d | all
+  dateFilter: "7d", // today | 24h | 7d | all
   includeGlobalInWatchlist: true,
   gamesScope: "recent", // recent | all
   pickerPlatform: "All",
@@ -750,7 +750,7 @@ function hasActiveFilters() {
   return Boolean(
     state.platformFilter !== "All" ||
       state.categoryFilter !== "All" ||
-      state.dateFilter !== "today" ||
+      state.dateFilter !== "7d" ||
       state.unreadOnly ||
       state.newGameOnly ||
       state.shaderOnly ||
@@ -954,7 +954,12 @@ function renderMainContent() {
   const commits = getFilteredCommits();
   if (!commits.length) {
     syncTopPager(1, 1, 0, 0, 0, "");
-    container.innerHTML = `<div class="empty-card">No matching updates right now.</div>`;
+    const canExpand = state.commits.length > 0 && state.dateFilter !== "all";
+    container.innerHTML = `<div class="empty-card">No matching updates right now.${
+      canExpand
+        ? `<br /><br /><button type="button" class="btn btn-soft" data-expand-date="all">Show All Time</button>`
+        : ""
+    }</div>`;
     return;
   }
 
@@ -1506,7 +1511,7 @@ function renderByGameView(container) {
     state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All"
   );
   const hasCommitOnlyFilter = Boolean(
-    hasStrictCommitFilter || (state.dateFilter !== "all" && state.dateFilter !== "today")
+    hasStrictCommitFilter || (state.dateFilter !== "all" && state.dateFilter !== "7d")
   );
   const byGame = new Map();
 
@@ -1865,6 +1870,12 @@ function wireEvents() {
       requireLoginOrRun(openMyGamesModal);
       return;
     }
+    if (target.dataset.expandDate) {
+      state.dateFilter = target.dataset.expandDate;
+      state.page = 1;
+      renderAll();
+      return;
+    }
     if (target.dataset.page && !target.disabled) {
       goToPage(Number(target.dataset.page));
       return;
@@ -2145,7 +2156,7 @@ function wireEvents() {
   $("resetFiltersBtn").addEventListener("click", () => {
     state.platformFilter = "All";
     state.categoryFilter = "All";
-    state.dateFilter = "today";
+    state.dateFilter = "7d";
     state.unreadOnly = false;
     state.newGameOnly = false;
     state.shaderOnly = false;

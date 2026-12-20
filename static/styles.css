@@ -1181,7 +1181,7 @@ textarea {
   color: var(--text-2);
 }
 
-.mobile-chrome-toggle,
+.btn-icon.mobile-chrome-toggle,
 .mobile-collapsed-pill {
   display: none;
 }
@@ -2093,7 +2093,7 @@ textarea {
     font-size: 12px;
     color: var(--text);
   }
-  .mobile-chrome-toggle {
+  .btn-icon.mobile-chrome-toggle {
     display: grid;
   }
   .mobile-chrome-toggle .mobile-chrome-chev {
