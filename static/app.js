@@ -232,6 +232,7 @@ async function loadGamesRegistry(force = false) {
       if (state.tab === "games") {
         renderMainContent();
       }
+      renderParallaxCovers();
       return state.knownGames;
     } catch (_) {
       return state.knownGames;
@@ -420,6 +421,7 @@ function renderAll() {
   renderTabCounts();
   renderFilterStrip();
   renderMainContent();
+  renderParallaxCovers();
 }
 
 function renderHero() {
@@ -2069,6 +2071,72 @@ document.addEventListener("visibilitychange", () => {
     clearTimeout(pollTimer);
   }
 });
+
+let _lastBgCoversSig = "";
+
+function collectParallaxGames(platform, limit = 5) {
+  const picked = [];
+  const seen = new Set();
+  const tryAdd = (g) => {
+    if (picked.length >= limit || !g) return;
+    const plat = g.platform || "Switch";
+    if (plat !== platform) return;
+    const tid = (g.title_id || "").trim().toUpperCase();
+    const name = (g.name || "").trim();
+    if (!/^[0-9A-F]{16}$/.test(tid) || !name || name.startsWith("Title ")) return;
+    if (seen.has(tid)) return;
+    seen.add(tid);
+    picked.push({ name, title_id: tid, platform: plat });
+  };
+
+  for (const c of state.commits || []) {
+    for (const g of c.affected_games || []) {
+      tryAdd(g);
+      if (picked.length >= limit) break;
+    }
+    if (picked.length >= limit) break;
+  }
+  if (picked.length < limit) {
+    for (const g of state.knownGames || []) {
+      tryAdd(g);
+      if (picked.length >= limit) break;
+    }
+  }
+  return picked;
+}
+
+function renderParallaxCoverList(games, isS2) {
+  const cls = isS2 ? "nx-cover-s2" : "nx-cover-s1";
+  const tag = isS2 ? "NX2" : "NX1";
+  return games
+    .map(
+      (g, idx) => `
+      <div class="nx-cover-card ${cls} nx-cv-slot-${idx}">
+        <div class="nx-cover-header"><span>${tag}</span><span class="nx-cover-dot"></span></div>
+        <div class="nx-cover-art-wrap">
+          <img src="${gameIconUrl(g.name, g.title_id)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.nx-cover-card').style.display='none'" />
+        </div>
+        <div class="nx-cover-label">${esc(g.name)}</div>
+      </div>`
+    )
+    .join("");
+}
+
+function renderParallaxCovers() {
+  const s1El = $("nxCoversS1");
+  const s2El = $("nxCoversS2");
+  if (!s1El || !s2El) return;
+  const s1Games = collectParallaxGames("Switch", 5);
+  const s2Games = collectParallaxGames("Switch 2", 5);
+  const sig = [...s1Games, ...s2Games].map((g) => `${g.platform}:${g.title_id}`).join("|");
+  if (sig === _lastBgCoversSig) return;
+  _lastBgCoversSig = sig;
+  s1El.innerHTML = renderParallaxCoverList(s1Games, false);
+  s2El.innerHTML = renderParallaxCoverList(s2Games, true);
+  if ((s1Games.length < 5 || s2Games.length < 5) && !state.knownGames.length && state.loaded) {
+    loadGamesRegistry();
+  }
+}
 
 function initParallaxBg() {
   const bg = $("nxParallaxBg");
