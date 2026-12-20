@@ -823,8 +823,11 @@ class NewsHandler(BaseHTTPRequestHandler):
             _record_rate_event(_ai_requests, ip, AI_WINDOW_SEC)
             tid = path[len("/api/game-ai-summary/"):].strip()
             force = bool(body.get("force", False))
+            device_info = body.get("device_info") if isinstance(body.get("device_info"), dict) else None
             ai_cfg = db.get_user_ai_settings(sess["user_id"], decrypt=True)
-            res = ai_summary.summarize_game(sess["user_id"], tid, ai_cfg, force_refresh=force)
+            res = ai_summary.summarize_game(
+                sess["user_id"], tid, ai_cfg, force_refresh=force, device_info=device_info
+            )
             status_code = 200 if res.get("ok") else (400 if res.get("code") == "AI_NOT_CONFIGURED" else 502)
             self._send_json(res, status=status_code)
             return

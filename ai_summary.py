@@ -80,7 +80,7 @@ SUMMARY_CACHE_TTL_SEC = 30 * 60
 
 _cache_lock = threading.Lock()
 _folder_cache: dict[str, tuple[float, dict]] = {}
-_summary_cache: dict[tuple[int, str, str], tuple[float, dict]] = {}
+_summary_cache: dict[tuple[int, str, str, str], tuple[float, dict]] = {}
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
 
@@ -385,7 +385,60 @@ def test_ai_connection(endpoint: str, api_key: str, model: str, provider: str = 
     return True, f"Connected ({model})"
 
 
-def summarize_game(user_id: int, title_id: str, ai_cfg: dict, force_refresh: bool = False) -> dict:
+def _format_device_context(device_info: dict | None) -> tuple[str, str]:
+    """Sanitize client-detected device info into a display label and prompt context block."""
+    if not isinstance(device_info, dict):
+        return "", ""
+
+    def clean(k: str, maxlen: int = 80) -> str:
+        v = device_info.get(k)
+        if v is None or v == "":
+            return ""
+        return str(v).replace("\r", " ").replace("\n", " ").strip()[:maxlen]
+
+    custom = clean("custom_label", 120)
+    dtype = clean("device_type", 32)
+    os_str = clean("os", 48)
+    arch = clean("arch", 24)
+    gpu = clean("gpu", 96)
+    cores = clean("cpu_cores", 16)
+    mem = clean("memory_gb", 24)
+    screen = clean("screen", 32)
+    label = custom or clean("label", 120)
+
+    details = []
+    if custom:
+        details.append(f"User-specified device: {custom}")
+    if dtype:
+        details.append(f"Device type: {dtype}")
+    if os_str:
+        details.append(f"OS: {os_str}")
+    if arch:
+        details.append(f"CPU architecture: {arch}")
+    if gpu:
+        details.append(f"GPU / SoC renderer: {gpu}")
+    if cores:
+        details.append(f"Logical CPU cores: {cores}")
+    if mem:
+        details.append(f"Memory: {mem}")
+    if screen:
+        details.append(f"Display: {screen}")
+
+    if not details:
+        return "", ""
+    if not label:
+        label = " · ".join(p for p in (dtype or os_str, gpu, f"{cores} cores" if cores else "") if p)[:120]
+    block = "User's Target Device (auto-detected from browser):\n" + "\n".join(f"- {d}" for d in details)
+    return label, block
+
+
+def summarize_game(
+    user_id: int,
+    title_id: str,
+    ai_cfg: dict,
+    force_refresh: bool = False,
+    device_info: dict | None = None,
+) -> dict:
     """Fetch dm/games/<TITLE_ID> + recent commits and generate a practical AI summary."""
     tid = (title_id or "").strip().upper()
     if not analyzer.TITLE_ID_RE.fullmatch(tid):
@@ -404,7 +457,8 @@ def summarize_game(user_id: int, title_id: str, ai_cfg: dict, force_refresh: boo
             "error": "Configure your AI provider, model, and API key in Settings first.",
         }
 
-    cache_key = (user_id, tid, model)
+    device_label, device_block = _format_device_context(device_info)
+    cache_key = (user_id, tid, model, device_label[:80])
     now = time.time()
     if not force_refresh:
         with _cache_lock:
@@ -442,22 +496,24 @@ def summarize_game(user_id: int, title_id: str, ai_cfg: dict, force_refresh: boo
         f"Platform: {platform}\n"
         f"GitHub Folder: {folder['github_url']}\n"
         f"All files in folder: {', '.join(folder['all_paths']) or '(none)'}\n\n"
+        + (device_block + "\n\n" if device_block else "")
         + ("Recent commits affecting this game:\n" + "\n".join(commit_lines) + "\n\n" if commit_lines else "")
         + ("\n\n".join(files_block_parts) if files_block_parts else "No readable text files found in this folder.")
     )
 
     system_prompt = (
-        "You are an expert analyst for the nxnative Nintendo Switch / Switch 2 static recompiler project. "
-        "Given the real files from dm/games/<TITLE_ID> and recent commits, write a concise, practical guide for a player.\n"
+        "You are an expert analyst for the nxnative Nintendo Switch / Switch 2 static recompiler project (macOS Apple Silicon & iOS/iPadOS Metal). "
+        "Given the real files from dm/games/<TITLE_ID>, recent commits, and the user's detected device, write a concise, practical guide.\n"
         "Use these exact Markdown headings (keep each section tight, 2-4 bullets max, no fluff):\n"
         "### Playability & Status\n"
-        "### How to Run Well\n"
+        "### How to Run Well (For Your Device)\n"
         "### Key Files & Patches\n"
         "### Recent Progress\n\n"
         "Rules:\n"
         "- Ground every flag, setting, patch, FPS/resolution note, and issue strictly in the provided files and commits.\n"
+        "- Tailor 'How to Run Well (For Your Device)' to the user's detected device (e.g. Mac Apple Silicon vs iPhone/iPad: Metal shader compilation, memory/RAM headroom on iPhone vs Mac, resolution/FPS trade-offs, and any device-relevant workarounds).\n"
         "- Highlight any build/runtime flags, game.tsv settings, shader/audio/controller workarounds, or known crashes.\n"
-        "- If a detail is not mentioned in the files, say it is not documented in the repo yet — never invent settings."
+        "- If a detail is not mentioned in the files, say it is not documented in the repo yet — never invent game flags or unverified performance claims."
     )
 
     ok, summary_text = call_chat_completion(
@@ -469,7 +525,7 @@ def summarize_game(user_id: int, title_id: str, ai_cfg: dict, force_refresh: boo
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        max_tokens=750,
+        max_tokens=800,
         timeout=50,
     )
     if not ok:
@@ -481,6 +537,7 @@ def summarize_game(user_id: int, title_id: str, ai_cfg: dict, force_refresh: boo
         "game_name": game_name,
         "model": model,
         "provider": provider,
+        "device_label": device_label,
         "github_url": folder["github_url"],
         "files_analyzed": [rel for rel, _ in folder["files"]],
         "summary": summary_text,

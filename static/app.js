@@ -945,14 +945,138 @@ function renderAiMarkdown(md) {
   return out.join("");
 }
 
+let _detectedDevicePromise = null;
+
+function _detectWebGLRenderer() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    if (!gl) return "";
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const raw = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    const lose = gl.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
+    if (!raw) return "";
+    const s = String(raw).trim();
+    const metalMatch = s.match(/ANGLE Metal Renderer:\s*([^,)]+)/i);
+    if (metalMatch) return metalMatch[1].trim();
+    const appleMatch = s.match(/Apple\s+(?:M\d+(?:\s+(?:Pro|Max|Ultra))?|A\d+(?:\s+Pro)?|GPU)/i);
+    if (appleMatch) return appleMatch[0].trim();
+    return s.slice(0, 80);
+  } catch (_) {
+    return "";
+  }
+}
+
+async function detectClientDevice() {
+  if (_detectedDevicePromise) return _detectedDevicePromise;
+  _detectedDevicePromise = (async () => {
+    const ua = navigator.userAgent || "";
+    const plat = navigator.platform || "";
+    const touchPts = Number(navigator.maxTouchPoints || 0);
+
+    let deviceType = "Desktop";
+    let os = "";
+    let arch = "";
+    let modelHint = "";
+
+    if (/iPhone/i.test(ua)) {
+      deviceType = "iPhone";
+      const m = ua.match(/OS\s+(\d+[_\.]\d+(?:[_\.]\d+)?)/i);
+      os = m ? `iOS ${m[1].replace(/_/g, ".")}` : "iOS";
+      arch = "ARM64";
+    } else if (/iPad/i.test(ua) || (plat === "MacIntel" && touchPts > 1)) {
+      deviceType = "iPad";
+      const m = ua.match(/OS\s+(\d+[_\.]\d+(?:[_\.]\d+)?)/i);
+      os = m ? `iPadOS ${m[1].replace(/_/g, ".")}` : "iPadOS";
+      arch = "ARM64";
+    } else if (/Macintosh|Mac OS X/i.test(ua) || /Mac/i.test(plat)) {
+      deviceType = "Mac";
+      const m = ua.match(/Mac OS X\s+(\d+[_\.]\d+(?:[_\.]\d+)?)/i);
+      os = m ? `macOS ${m[1].replace(/_/g, ".")}` : "macOS";
+    } else if (/Android/i.test(ua)) {
+      deviceType = "Android";
+      os = "Android";
+    } else if (/Windows/i.test(ua)) {
+      deviceType = "Windows";
+      os = "Windows";
+    } else if (/Linux/i.test(ua)) {
+      deviceType = "Linux";
+      os = "Linux";
+    }
+
+    if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+      try {
+        const hi = await navigator.userAgentData.getHighEntropyValues([
+          "architecture",
+          "model",
+          "platform",
+          "platformVersion",
+        ]);
+        if (hi.architecture) {
+          arch = hi.architecture === "arm" ? "Apple Silicon / ARM64" : hi.architecture;
+        }
+        if (hi.model) modelHint = String(hi.model).trim();
+        if (deviceType === "Mac" && hi.platformVersion) {
+          const major = parseInt(String(hi.platformVersion).split(".")[0], 10);
+          if (major >= 10) os = `macOS ${hi.platformVersion}`;
+        }
+      } catch (_) {}
+    }
+
+    const gpu = _detectWebGLRenderer();
+    if (deviceType === "Mac" && !arch && /Apple\s+(M\d|GPU)/i.test(gpu)) {
+      arch = "Apple Silicon (ARM64)";
+    }
+    const cores = navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) : "";
+    const memGb = navigator.deviceMemory
+      ? (navigator.deviceMemory >= 8 ? ">=8 GB" : `${navigator.deviceMemory} GB`)
+      : "";
+    const dpr = window.devicePixelRatio ? Math.round(window.devicePixelRatio * 10) / 10 : 1;
+    const screenStr = window.screen ? `${window.screen.width}x${window.screen.height} @${dpr}x` : "";
+
+    const labelParts = [modelHint || deviceType];
+    if (gpu) labelParts.push(gpu);
+    else if (arch) labelParts.push(arch);
+    if (cores) labelParts.push(`${cores} cores`);
+    if (memGb) labelParts.push(`${memGb} RAM`);
+    else if (deviceType === "iPhone" || deviceType === "iPad") labelParts.push(screenStr);
+
+    return {
+      device_type: deviceType,
+      os,
+      arch,
+      gpu,
+      cpu_cores: cores,
+      memory_gb: memGb,
+      screen: screenStr,
+      label: labelParts.filter(Boolean).join(" · "),
+    };
+  })();
+  return _detectedDevicePromise;
+}
+
+async function getTargetDeviceInfo() {
+  const detected = await detectClientDevice();
+  let custom = "";
+  try {
+    custom = (localStorage.getItem("nx_device_override") || "").trim();
+  } catch (_) {}
+  return custom ? { ...detected, custom_label: custom } : detected;
+}
+
 function renderAiBoxInner(tid, res) {
   const filesList = (res.files_analyzed || []).length
     ? `<div class="game-ai-files">Analyzed: ${esc(res.files_analyzed.join(", "))}</div>`
+    : "";
+  const devPill = res.device_label
+    ? `<span class="pill pill-cat" title="Tailored for your device">${esc(res.device_label)}</span>`
     : "";
   return `
     <div class="game-ai-header">
       <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
       <div class="game-ai-meta">
+        ${devPill}
         <span class="pill pill-cat">${esc(res.model || state.ai.model || "AI")}</span>
         <button type="button" class="btn-link" data-ai-refresh="${esc(tid)}">${ICO.refresh}<span>Regenerate</span></button>
         <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
@@ -975,14 +1099,19 @@ function renderCachedAiBox(tid) {
 async function runGameAiSummary(tid, box, force = false) {
   const up = tid.toUpperCase();
   box.classList.remove("hidden");
+  const deviceInfo = await getTargetDeviceInfo();
+  const devShort = deviceInfo.custom_label || deviceInfo.label || "your device";
   box.innerHTML = `
     <div class="game-ai-header">
-      <span class="game-ai-title">${ICO.spark}<span>Reading dm/games/${esc(up)} &amp; analyzing with ${esc(state.ai.model || "AI")}…</span></span>
+      <span class="game-ai-title">${ICO.spark}<span>Analyzing dm/games/${esc(up)} for ${esc(devShort)}…</span></span>
     </div>
     <div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div>
   `;
   try {
-    const res = await apiPost(`/api/game-ai-summary/${encodeURIComponent(up)}`, { force });
+    const res = await apiPost(`/api/game-ai-summary/${encodeURIComponent(up)}`, {
+      force,
+      device_info: deviceInfo,
+    });
     if (!res.ok) {
       if (res.code === "AI_NOT_CONFIGURED") {
         box.classList.add("hidden");
@@ -1029,6 +1158,12 @@ function openSettingsModal(focusSection = "") {
   $("setAiKey").placeholder = ai.has_key
     ? `Saved (${ai.key_hint || "encrypted"}) — leave blank to keep`
     : preset.keyPlaceholder;
+  let savedDevice = "";
+  try { savedDevice = localStorage.getItem("nx_device_override") || ""; } catch (_) {}
+  $("setAiDevice").value = savedDevice;
+  detectClientDevice().then((d) => {
+    $("setAiDevice").placeholder = d.label ? `Auto: ${d.label}` : "Auto-detected Mac / iPhone";
+  });
   $("testAiStatus").textContent = focusSection === "ai" && !ai.configured
     ? "Add your API key and click Save to enable AI summaries."
     : "";
@@ -1841,6 +1976,11 @@ function wireEvents() {
 
   $("settingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    try {
+      const devOverride = ($("setAiDevice").value || "").trim();
+      if (devOverride) localStorage.setItem("nx_device_override", devOverride);
+      else localStorage.removeItem("nx_device_override");
+    } catch (_) {}
     const aiKeyVal = $("setAiKey").value.trim();
     const aiRes = await apiPost("/api/ai/settings", {
       provider: $("setAiProvider").value,

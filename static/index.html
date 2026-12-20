@@ -261,6 +261,11 @@
             <input type="password" id="setAiKey" placeholder="sk-or-v1-... (encrypted at rest)" autocomplete="off" />
             <small id="aiKeyHint">Encrypted with AES-256-GCM bound to your account. Leave blank to keep saved key.</small>
           </label>
+          <label class="field">
+            <span>My Device (Auto-detected)</span>
+            <input type="text" id="setAiDevice" placeholder="Auto-detecting Mac / iPhone hardware…" autocomplete="off" />
+            <small id="aiDeviceHint">Auto-detected on first AI analysis. Leave blank to use auto-detect, or type exact model (e.g. MacBook Pro M4 Max 36GB / iPhone 16 Pro).</small>
+          </label>
           <div class="inline-row">
             <button type="button" class="btn btn-soft btn-sm" id="testAiBtn">Test Connection</button>
             <span class="muted" id="testAiStatus"></span>
@@ -332,6 +337,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=22"></script>
+  <script src="/app.js?v=23"></script>
 </body>
 </html>
