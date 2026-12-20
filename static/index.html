@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=25" />
+  <link rel="stylesheet" href="/styles.css?v=26" />
 </head>
 <body>
   <!-- Top Neon Scroll Progress Hairline -->
@@ -68,16 +68,16 @@
             <stop offset="100%" stop-color="#e60012" stop-opacity="0.12"/>
           </linearGradient>
           <linearGradient id="s1Screen" x1="74" y1="20" x2="326" y2="172" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#060b18" stop-opacity="0.82"/>
-            <stop offset="100%" stop-color="#0f172a" stop-opacity="0.72"/>
+            <stop offset="0%" stop-color="#060b18" stop-opacity="0.86"/>
+            <stop offset="100%" stop-color="#0f172a" stop-opacity="0.78"/>
           </linearGradient>
-          <linearGradient id="s1CapcomGold" x1="130" y1="74" x2="270" y2="104" gradientUnits="userSpaceOnUse">
+          <linearGradient id="s1Sun" x1="200" y1="58" x2="200" y2="106" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stop-color="#fde047"/>
-            <stop offset="50%" stop-color="#facc15"/>
-            <stop offset="100%" stop-color="#f59e0b"/>
+            <stop offset="55%" stop-color="#fb7185"/>
+            <stop offset="100%" stop-color="#e60012"/>
           </linearGradient>
           <linearGradient id="s1Glass" x1="84" y1="24" x2="230" y2="166" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20"/>
             <stop offset="55%" stop-color="#ffffff" stop-opacity="0"/>
           </linearGradient>
           <clipPath id="s1ScreenClip">
@@ -97,38 +97,67 @@
         <rect x="48" y="140" width="11" height="11" rx="2.5" class="nx-s1-blue-stroke" stroke-width="1.7"/>
         <!-- Center Console Screen -->
         <rect x="74" y="20" width="252" height="152" rx="7" fill="url(#s1Screen)" class="nx-frame-stroke" stroke-width="2.2"/>
-        <rect x="90" y="34" width="220" height="124" rx="5" fill="#070c18" fill-opacity="0.88" class="nx-frame-stroke-soft" stroke-width="1.5"/>
-        <!-- Live Cycling Game Bootloader Inside Switch 1 Monitor -->
+        <rect x="90" y="34" width="220" height="124" rx="5" fill="#060a14" fill-opacity="0.92" class="nx-frame-stroke-soft" stroke-width="1.5"/>
+        <!-- Extended 5-Stage Boot-to-Game Session Inside NX1 Monitor (25s loop) -->
         <g clip-path="url(#s1ScreenClip)">
-          <!-- Stage 1: CAPCOM Classic Arcade Splash -->
-          <g class="nx-boot-stage nx-boot-s1-1">
-            <rect x="90" y="34" width="220" height="124" fill="rgba(0,58,140,0.34)"/>
-            <line x1="112" y1="71" x2="288" y2="71" stroke="#00c3e3" stroke-width="1" opacity="0.55"/>
-            <text x="200" y="100" text-anchor="middle" class="nx-boot-capcom" fill="url(#s1CapcomGold)" stroke="#1d4ed8" stroke-width="1.8" paint-order="stroke">CAPCOM</text>
-            <line x1="112" y1="110" x2="288" y2="110" stroke="#ff3c28" stroke-width="1" opacity="0.55"/>
-            <text x="200" y="126" text-anchor="middle" class="nx-boot-sub">NX1 STATIC RECOMP · 60 FPS</text>
-            <rect x="148" y="138" width="104" height="3.5" rx="2" fill="rgba(255,255,255,0.14)"/>
-            <rect x="148" y="138" width="72" height="3.5" rx="2" class="nx-boot-bar" fill="#00d4ff"/>
+          <!-- Stage 1: Cold Power-On & NX1 Snap Boot -->
+          <g class="nx-boot-stage nx-s1-st-1">
+            <rect x="176" y="52" width="18" height="42" rx="7" fill="#00c3e3" opacity="0.92"/>
+            <circle cx="185" cy="65" r="3.8" fill="#060a14"/>
+            <rect x="206" y="58" width="18" height="42" rx="7" fill="#ff3c28" opacity="0.92"/>
+            <circle cx="215" cy="85" r="3.8" fill="#060a14"/>
+            <text x="200" y="120" text-anchor="middle" class="nx-boot-title" fill="#f8fafc">NX 1 · SYSTEM BOOT</text>
+            <text x="200" y="136" text-anchor="middle" class="nx-boot-sub">POWER ON · KERNEL INIT</text>
           </g>
-          <!-- Stage 2: NX1 Horizon Bootloader Console -->
-          <g class="nx-boot-stage nx-boot-s1-2">
-            <rect x="102" y="46" width="42" height="5" rx="2.5" fill="#00c3e3" opacity="0.85"/>
-            <rect x="149" y="46" width="18" height="5" rx="2.5" fill="#ff3c28" opacity="0.85"/>
-            <text x="102" y="68" class="nx-boot-mono" fill="#38bdf8">NX1 // HOS BOOTLOADER</text>
-            <text x="102" y="84" class="nx-boot-mono" fill="#e2e8f0">MOUNT dm/games/0100... OK</text>
-            <text x="102" y="100" class="nx-boot-mono" fill="#4ade80">METAL SHADER CACHE READY</text>
-            <text x="102" y="116" class="nx-boot-mono" fill="#94a3b8">ARM64 NSO REWRITE [100%]</text>
-            <rect x="102" y="132" width="196" height="5" rx="2.5" fill="rgba(255,255,255,0.12)"/>
-            <rect x="102" y="132" width="156" height="5" rx="2.5" class="nx-boot-bar" fill="#4ade80"/>
+          <!-- Stage 2: NX1 Bootloader Terminal -->
+          <g class="nx-boot-stage nx-s1-st-2">
+            <rect x="102" y="45" width="38" height="4.5" rx="2" fill="#00c3e3"/>
+            <rect x="145" y="45" width="16" height="4.5" rx="2" fill="#ff3c28"/>
+            <text x="102" y="67" class="nx-boot-mono" fill="#38bdf8">NX1 // HOS BOOTLOADER</text>
+            <text x="102" y="83" class="nx-boot-mono" fill="#e2e8f0">CPU: ARM64 STATIC RECOMP</text>
+            <text x="102" y="99" class="nx-boot-mono" fill="#94a3b8">MEM: 4096 MB MAPPED OK</text>
+            <text x="102" y="115" class="nx-boot-mono" fill="#4ade80">MOUNT dm/games/0100... OK</text>
+            <rect x="102" y="131" width="196" height="5" rx="2.5" fill="rgba(255,255,255,0.12)"/>
+            <rect x="102" y="131" width="196" height="5" rx="2.5" class="nx-boot-bar-s1" fill="#00d4ff"/>
           </g>
-          <!-- Stage 3: Switch 1 Snap Game Launch -->
-          <g class="nx-boot-stage nx-boot-s1-3">
-            <rect x="176" y="56" width="18" height="44" rx="7" fill="#00c3e3" opacity="0.9"/>
-            <circle cx="185" cy="70" r="4" fill="#070c18"/>
-            <rect x="206" y="62" width="18" height="44" rx="7" fill="#ff3c28" opacity="0.9"/>
-            <circle cx="215" cy="90" r="4" fill="#070c18"/>
-            <text x="200" y="124" text-anchor="middle" class="nx-boot-title" fill="#f8fafc">NX 1 · LAUNCHING</text>
-            <text x="200" y="140" text-anchor="middle" class="nx-boot-sub">SEGA · BANDAI · NINTENDO</text>
+          <!-- Stage 3: Shader & Metal Pipeline Compile -->
+          <g class="nx-boot-stage nx-s1-st-3">
+            <text x="200" y="62" text-anchor="middle" class="nx-boot-title" fill="#38bdf8">SHADER PIPELINE</text>
+            <text x="104" y="84" class="nx-boot-mono" fill="#e2e8f0">COMPILING SHADERS: 1024/1024</text>
+            <text x="104" y="100" class="nx-boot-mono" fill="#4ade80">METAL IR CACHE · VERIFIED</text>
+            <text x="104" y="116" class="nx-boot-mono" fill="#fbbf24">AUDIO DSP · SYNCED 48KHZ</text>
+            <rect x="104" y="131" width="192" height="5" rx="2.5" fill="rgba(255,255,255,0.12)"/>
+            <rect x="104" y="131" width="192" height="5" rx="2.5" class="nx-boot-bar-s1" fill="#4ade80"/>
+          </g>
+          <!-- Stage 4: Original Title Splash & Launch Ready -->
+          <g class="nx-boot-stage nx-s1-st-4">
+            <polygon points="200,52 214,76 200,100 186,76" fill="rgba(0,195,227,0.22)" stroke="#00d4ff" stroke-width="2"/>
+            <circle cx="200" cy="76" r="5" fill="#ff3c28"/>
+            <text x="200" y="120" text-anchor="middle" class="nx-boot-title" fill="#f8fafc">STARDRIFT NX</text>
+            <text x="200" y="136" text-anchor="middle" class="nx-boot-sub">LAUNCHING TITLE · 60 FPS</text>
+          </g>
+          <!-- Stage 5: Live Original Vector Arcade Game Running! -->
+          <g class="nx-boot-stage nx-s1-st-5">
+            <rect x="90" y="34" width="220" height="124" fill="rgba(15,23,42,0.55)"/>
+            <!-- Retro Horizon Sun -->
+            <circle cx="200" cy="92" r="24" fill="url(#s1Sun)" opacity="0.88"/>
+            <line x1="174" y1="96" x2="226" y2="96" stroke="#060a14" stroke-width="2"/>
+            <line x1="178" y1="103" x2="222" y2="103" stroke="#060a14" stroke-width="2.4"/>
+            <!-- Perspective Neon Grid Floor -->
+            <line x1="90" y1="106" x2="310" y2="106" stroke="#00d4ff" stroke-width="1.2" opacity="0.8"/>
+            <line x1="90" y1="120" x2="310" y2="120" stroke="#00d4ff" stroke-width="1" opacity="0.55"/>
+            <line x1="90" y1="138" x2="310" y2="138" stroke="#00d4ff" stroke-width="1" opacity="0.4"/>
+            <line x1="200" y1="106" x2="120" y2="158" stroke="#00d4ff" stroke-width="1" opacity="0.5"/>
+            <line x1="200" y1="106" x2="200" y2="158" stroke="#00d4ff" stroke-width="1" opacity="0.5"/>
+            <line x1="200" y1="106" x2="280" y2="158" stroke="#00d4ff" stroke-width="1" opacity="0.5"/>
+            <!-- Flying Vector Starfighter -->
+            <g class="nx-game-ship">
+              <polygon points="200,116 184,136 200,131 216,136" fill="#f8fafc" stroke="#00d4ff" stroke-width="1.4"/>
+              <circle cx="200" cy="133" r="3" fill="#ff3c28"/>
+            </g>
+            <!-- Live In-Game HUD -->
+            <text x="100" y="49" class="nx-boot-mono" fill="#4ade80">60 FPS</text>
+            <text x="300" y="49" text-anchor="end" class="nx-boot-mono" fill="#38bdf8">STAGE 01</text>
           </g>
           <!-- Subtle Scanline Overlay + Specular Diagonal Glass Reflection -->
           <rect x="90" y="34" width="220" height="124" class="nx-screen-scanlines"/>
@@ -160,21 +189,20 @@
             <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.14"/>
           </linearGradient>
           <linearGradient id="s2Screen" x1="82" y1="16" x2="358" y2="186" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#09071a" stop-opacity="0.88"/>
-            <stop offset="100%" stop-color="#110c2a" stop-opacity="0.80"/>
+            <stop offset="0%" stop-color="#09071a" stop-opacity="0.90"/>
+            <stop offset="100%" stop-color="#110c2a" stop-opacity="0.84"/>
           </linearGradient>
           <linearGradient id="s2TwoGrad" x1="196" y1="48" x2="244" y2="118" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stop-color="#22d3ee"/>
             <stop offset="50%" stop-color="#a78bfa"/>
             <stop offset="100%" stop-color="#ff5a5f"/>
           </linearGradient>
-          <linearGradient id="s2CapcomGold" x1="140" y1="64" x2="300" y2="96" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#fef08a"/>
-            <stop offset="50%" stop-color="#facc15"/>
-            <stop offset="100%" stop-color="#fb923c"/>
+          <linearGradient id="s2Sky" x1="220" y1="25" x2="220" y2="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#3b0764" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="#080614" stop-opacity="0.1"/>
           </linearGradient>
           <linearGradient id="s2Glass" x1="90" y1="20" x2="260" y2="180" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20"/>
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18"/>
             <stop offset="55%" stop-color="#ffffff" stop-opacity="0"/>
           </linearGradient>
           <clipPath id="s2ScreenClip">
@@ -193,34 +221,66 @@
         <circle cx="56" cy="121" r="4.2" class="nx-s2-violet-stroke" stroke-width="1.7"/>
         <!-- Wider Edge-to-Edge Switch 2 Display -->
         <rect x="82" y="16" width="276" height="170" rx="10" fill="url(#s2Screen)" class="nx-s2-violet-stroke" stroke-width="2.4"/>
-        <rect x="92" y="25" width="256" height="152" rx="6" fill="#080614" fill-opacity="0.9" class="nx-frame-stroke-soft" stroke-width="1.5"/>
-        <!-- Live Cycling Next-Gen Bootloader Inside Switch 2 OLED Monitor -->
+        <rect x="92" y="25" width="256" height="152" rx="6" fill="#070512" fill-opacity="0.94" class="nx-frame-stroke-soft" stroke-width="1.5"/>
+        <!-- Extended 5-Stage Boot-to-Game Session Inside NX2 OLED Monitor (27.5s loop) -->
         <g clip-path="url(#s2ScreenClip)">
-          <!-- Stage 1: Switch 2 Magnetic Snap & '2' Emblem -->
-          <g class="nx-boot-stage nx-boot-s2-1">
-            <path d="M199 70C199 60 207 53 219 53C231 53 239 60 239 70C239 80 231 87 217 97L200 110V119H241" stroke="url(#s2TwoGrad)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <text x="220" y="142" text-anchor="middle" class="nx-svg-label nx-s2-label">SWITCH 2 · NX2</text>
-            <rect x="148" y="154" width="144" height="3.5" rx="2" fill="rgba(255,255,255,0.12)"/>
-            <rect x="148" y="154" width="96" height="3.5" rx="2" class="nx-boot-bar" fill="url(#s2TwoGrad)"/>
+          <!-- Stage 1: NX2 Magnetic Snap & Glowing '2' Boot -->
+          <g class="nx-boot-stage nx-s2-st-1">
+            <path d="M199 68C199 58 207 51 219 51C231 51 239 58 239 68C239 78 231 85 217 95L200 108V117H241" stroke="url(#s2TwoGrad)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="220" y="140" text-anchor="middle" class="nx-svg-label nx-s2-label">NX 2 · GEN 2</text>
+            <rect x="148" y="153" width="144" height="3.5" rx="2" fill="rgba(255,255,255,0.12)"/>
+            <rect x="148" y="153" width="144" height="3.5" rx="2" class="nx-boot-bar-s2" fill="url(#s2TwoGrad)"/>
           </g>
-          <!-- Stage 2: CAPCOM / RE ENGINE Next-Gen Splash -->
-          <g class="nx-boot-stage nx-boot-s2-2">
-            <rect x="92" y="25" width="256" height="152" fill="rgba(88,28,135,0.24)"/>
-            <text x="220" y="88" text-anchor="middle" class="nx-boot-capcom nx-boot-capcom-lg" fill="url(#s2CapcomGold)" stroke="#2563eb" stroke-width="2" paint-order="stroke">CAPCOM</text>
-            <rect x="152" y="100" width="136" height="1.4" fill="url(#s2TwoGrad)" opacity="0.8"/>
-            <text x="220" y="120" text-anchor="middle" class="nx-boot-engine">RE ENGINE  ·  SQUARE  ·  METAL 3</text>
-            <text x="220" y="140" text-anchor="middle" class="nx-boot-sub">SHADER PIPELINE · 120 HZ READY</text>
-          </g>
-          <!-- Stage 3: NX2 Live Bootloader Terminal -->
-          <g class="nx-boot-stage nx-boot-s2-3">
-            <rect x="108" y="40" width="46" height="5" rx="2.5" fill="#06b6d4" opacity="0.9"/>
-            <rect x="160" y="40" width="24" height="5" rx="2.5" fill="#ff5a5f" opacity="0.9"/>
+          <!-- Stage 2: NX2 Bootloader v2.0 Console -->
+          <g class="nx-boot-stage nx-s2-st-2">
+            <rect x="108" y="40" width="46" height="5" rx="2.5" fill="#06b6d4"/>
+            <rect x="160" y="40" width="24" height="5" rx="2.5" fill="#ff5a5f"/>
             <text x="108" y="64" class="nx-boot-mono" fill="#22d3ee">NX2 // BOOTLOADER v2.0</text>
-            <text x="108" y="82" class="nx-boot-mono" fill="#f1f5f9">LOAD dm/games/04008BE... OK</text>
-            <text x="108" y="100" class="nx-boot-mono" fill="#a78bfa">METALFX UPSCALER · ACTIVE</text>
-            <text x="108" y="118" class="nx-boot-mono" fill="#4ade80">STATUS: BOOTING TITLE...</text>
+            <text x="108" y="82" class="nx-boot-mono" fill="#f1f5f9">ARCH: ARM64 · METAL 3</text>
+            <text x="108" y="100" class="nx-boot-mono" fill="#a78bfa">MOUNT dm/games/0400... OK</text>
+            <text x="108" y="118" class="nx-boot-mono" fill="#4ade80">METALFX UPSCALER · ACTIVE</text>
             <rect x="108" y="138" width="224" height="5" rx="2.5" fill="rgba(255,255,255,0.12)"/>
-            <rect x="108" y="138" width="184" height="5" rx="2.5" class="nx-boot-bar" fill="url(#s2TwoGrad)"/>
+            <rect x="108" y="138" width="224" height="5" rx="2.5" class="nx-boot-bar-s2" fill="url(#s2TwoGrad)"/>
+          </g>
+          <!-- Stage 3: Next-Gen Shader & Mesh Pipeline Build -->
+          <g class="nx-boot-stage nx-s2-st-3">
+            <text x="220" y="56" text-anchor="middle" class="nx-boot-title" fill="#c4b5fd">SHADER CACHE BUILD</text>
+            <text x="108" y="80" class="nx-boot-mono" fill="#f1f5f9">PIPELINE: 2,480 / 2,480 OK</text>
+            <text x="108" y="98" class="nx-boot-mono" fill="#22d3ee">MESH SHADERS · 120 HZ LOCK</text>
+            <text x="108" y="116" class="nx-boot-mono" fill="#4ade80">FRAME TIME: 8.3 MS · READY</text>
+            <rect x="108" y="138" width="224" height="5" rx="2.5" fill="rgba(255,255,255,0.12)"/>
+            <rect x="108" y="138" width="224" height="5" rx="2.5" class="nx-boot-bar-s2" fill="#22d3ee"/>
+          </g>
+          <!-- Stage 4: Original Next-Gen Engine Splash -->
+          <g class="nx-boot-stage nx-s2-st-4">
+            <polygon points="220,44 248,80 220,116 192,80" fill="rgba(139,92,246,0.2)" stroke="url(#s2TwoGrad)" stroke-width="2.4"/>
+            <polygon points="220,58 236,80 220,102 204,80" fill="rgba(6,182,212,0.22)" stroke="#22d3ee" stroke-width="1.4"/>
+            <text x="220" y="138" text-anchor="middle" class="nx-boot-title" fill="#f8fafc">AETHER ENGINE</text>
+            <text x="220" y="154" text-anchor="middle" class="nx-boot-sub">PROFILE VERIFIED · LAUNCHING</text>
+          </g>
+          <!-- Stage 5: Live Original Next-Gen Vector World Running! -->
+          <g class="nx-boot-stage nx-s2-st-5">
+            <rect x="92" y="25" width="256" height="152" fill="url(#s2Sky)"/>
+            <!-- Twin Moons -->
+            <circle cx="272" cy="62" r="16" fill="url(#s2TwoGrad)" opacity="0.85"/>
+            <circle cx="244" cy="54" r="6" fill="#22d3ee" opacity="0.65"/>
+            <!-- Wireframe Mountain Peaks -->
+            <polyline points="92,114 140,76 184,104 228,68 274,102 316,80 348,114" fill="rgba(139,92,246,0.18)" stroke="#a78bfa" stroke-width="1.6"/>
+            <!-- Perspective Floor Grid -->
+            <line x1="92" y1="114" x2="348" y2="114" stroke="#22d3ee" stroke-width="1.3" opacity="0.85"/>
+            <line x1="92" y1="132" x2="348" y2="132" stroke="#8b5cf6" stroke-width="1" opacity="0.55"/>
+            <line x1="92" y1="154" x2="348" y2="154" stroke="#8b5cf6" stroke-width="1" opacity="0.4"/>
+            <line x1="220" y1="114" x2="126" y2="177" stroke="#22d3ee" stroke-width="1" opacity="0.45"/>
+            <line x1="220" y1="114" x2="220" y2="177" stroke="#22d3ee" stroke-width="1" opacity="0.45"/>
+            <line x1="220" y1="114" x2="314" y2="177" stroke="#22d3ee" stroke-width="1" opacity="0.45"/>
+            <!-- Target Reticle / Hover Craft -->
+            <g class="nx-game-reticle">
+              <circle cx="220" cy="130" r="11" stroke="#ff5a5f" stroke-width="1.6" stroke-dasharray="5 4"/>
+              <circle cx="220" cy="130" r="3.5" fill="#22d3ee"/>
+            </g>
+            <!-- Live Next-Gen In-Game HUD -->
+            <text x="104" y="42" class="nx-boot-mono" fill="#4ade80">120 FPS · METALFX</text>
+            <text x="336" y="42" text-anchor="end" class="nx-boot-mono" fill="#22d3ee">IN-GAME</text>
           </g>
           <!-- Subtle OLED Scanline + Specular Diagonal Glass Reflection -->
           <rect x="92" y="25" width="256" height="152" class="nx-screen-scanlines"/>

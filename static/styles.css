@@ -415,27 +415,10 @@ body {
   opacity: 0.92;
 }
 
-/* Inside-Monitor Bootloader & Publisher Splash Animations */
-.nx-boot-capcom {
-  font-family: "Arial Black", "Impact", -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 27px;
-  font-weight: 900;
-  letter-spacing: 2.2px;
-}
-.nx-boot-capcom-lg {
-  font-size: 31px;
-  letter-spacing: 2.6px;
-}
-.nx-boot-engine {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 1.6px;
-  fill: #e2e8f0;
-}
+/* Inside-Monitor 5-Stage Boot-to-Game Session Animations */
 .nx-boot-title {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 2px;
 }
@@ -448,9 +431,9 @@ body {
 }
 .nx-boot-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 9.2px;
+  font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.25px;
 }
 .nx-screen-scanlines {
   fill: rgba(255, 255, 255, 0.025);
@@ -460,31 +443,62 @@ body {
   opacity: 0;
   will-change: opacity;
 }
-.nx-boot-s1-1 { animation: nx-boot-cycle 12s ease-in-out infinite 0s; }
-.nx-boot-s1-2 { animation: nx-boot-cycle 12s ease-in-out infinite 4s; }
-.nx-boot-s1-3 { animation: nx-boot-cycle 12s ease-in-out infinite 8s; }
-.nx-boot-s2-1 { animation: nx-boot-cycle 13.5s ease-in-out infinite 0s; }
-.nx-boot-s2-2 { animation: nx-boot-cycle 13.5s ease-in-out infinite 4.5s; }
-.nx-boot-s2-3 { animation: nx-boot-cycle 13.5s ease-in-out infinite 9s; }
 
-@keyframes nx-boot-cycle {
+/* NX1: 25s full boot -> bootloader -> shader compile -> title splash -> live game */
+.nx-s1-st-1 { animation: nx-boot-5stage 25s ease-in-out infinite 0s; }
+.nx-s1-st-2 { animation: nx-boot-5stage 25s ease-in-out infinite 5s; }
+.nx-s1-st-3 { animation: nx-boot-5stage 25s ease-in-out infinite 10s; }
+.nx-s1-st-4 { animation: nx-boot-5stage 25s ease-in-out infinite 15s; }
+.nx-s1-st-5 { animation: nx-boot-5stage 25s ease-in-out infinite 20s; }
+
+/* NX2: 27.5s offset boot -> bootloader v2 -> shader cache -> engine splash -> live game */
+.nx-s2-st-1 { animation: nx-boot-5stage 27.5s ease-in-out infinite 0s; }
+.nx-s2-st-2 { animation: nx-boot-5stage 27.5s ease-in-out infinite 5.5s; }
+.nx-s2-st-3 { animation: nx-boot-5stage 27.5s ease-in-out infinite 11s; }
+.nx-s2-st-4 { animation: nx-boot-5stage 27.5s ease-in-out infinite 16.5s; }
+.nx-s2-st-5 { animation: nx-boot-5stage 27.5s ease-in-out infinite 22s; }
+
+@keyframes nx-boot-5stage {
   0% { opacity: 0; }
-  6% { opacity: 1; }
-  28% { opacity: 1; }
-  34% { opacity: 0; }
+  3.5% { opacity: 1; }
+  17.5% { opacity: 1; }
+  21% { opacity: 0; }
   100% { opacity: 0; }
 }
 
-.nx-boot-bar {
+.nx-boot-bar-s1 {
   transform-box: fill-box;
   transform-origin: left center;
-  animation: nx-bar-load 4s ease-in-out infinite;
+  animation: nx-bar-load 5s ease-in-out infinite;
+}
+.nx-boot-bar-s2 {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: nx-bar-load 5.5s ease-in-out infinite;
 }
 
 @keyframes nx-bar-load {
-  0% { transform: scaleX(0.12); }
-  70% { transform: scaleX(1); }
+  0% { transform: scaleX(0.08); }
+  72% { transform: scaleX(1); }
   100% { transform: scaleX(1); }
+}
+
+.nx-game-ship {
+  animation: nx-ship-hover 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes nx-ship-hover {
+  0% { transform: translate(-10px, 2px); }
+  100% { transform: translate(10px, -4px); }
+}
+
+.nx-game-reticle {
+  animation: nx-reticle-drift 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes nx-reticle-drift {
+  0% { transform: translate(-12px, -3px); }
+  100% { transform: translate(12px, 4px); }
 }
 
 /* Reactive Platform Filter Emphasis */
@@ -579,7 +593,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .nx-plx-layer,
   .nx-console,
-  .nx-motif {
+  .nx-motif,
+  .nx-game-ship,
+  .nx-game-reticle {
     transform: none !important;
   }
   .nx-aurora,
@@ -587,11 +603,14 @@ body {
   .nx-pulse-rail,
   .nx-spark,
   .nx-boot-stage,
-  .nx-boot-bar {
+  .nx-boot-bar-s1,
+  .nx-boot-bar-s2,
+  .nx-game-ship,
+  .nx-game-reticle {
     animation: none !important;
   }
-  .nx-boot-s1-1,
-  .nx-boot-s2-2 {
+  .nx-s1-st-5,
+  .nx-s2-st-5 {
     opacity: 1 !important;
   }
   .nx-orb,
