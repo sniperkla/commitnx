@@ -1718,8 +1718,7 @@ const JOYCON_SVG = {
 
 function getJoyconPair(platTheme) {
   if (platTheme === "sw1") return { left: JOYCON_SVG.sw1L, right: JOYCON_SVG.sw1R };
-  if (platTheme === "sw2") return { left: JOYCON_SVG.sw2L, right: JOYCON_SVG.sw2R };
-  if (platTheme === "dual") return { left: JOYCON_SVG.sw1L, right: JOYCON_SVG.sw2R };
+  if (platTheme === "sw2" || platTheme === "dual") return { left: JOYCON_SVG.sw2L, right: JOYCON_SVG.sw2R };
   return null;
 }
 
@@ -1731,15 +1730,19 @@ function renderCardJoyconsHtml(platTheme) {
 
 function getCommitPlatformTheme(c) {
   const games = (c && c.affected_games) || [];
-  let hasSw2 = false;
-  let hasSw1 = false;
+  let sw2Count = 0;
+  let sw1Count = 0;
   for (const g of games) {
-    if ((g.platform || "Switch") === "Switch 2") hasSw2 = true;
-    else hasSw1 = true;
-    if (hasSw2 && hasSw1) return "dual";
+    if ((g.platform || "Switch") === "Switch 2") sw2Count++;
+    else sw1Count++;
   }
-  if (hasSw2) return "sw2";
-  if (hasSw1) return "sw1";
+  if (sw2Count > 0 && sw1Count > 0) {
+    if (state.platformFilter === "Switch") return "sw1";
+    if (state.platformFilter === "Switch 2") return "sw2";
+    return sw2Count >= sw1Count ? "sw2" : "sw1";
+  }
+  if (sw2Count > 0) return "sw2";
+  if (sw1Count > 0) return "sw1";
   return "core";
 }
 
