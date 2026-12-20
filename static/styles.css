@@ -2874,6 +2874,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   padding: 12px;
   background: var(--card-soft);
   border-radius: 12px;
@@ -2891,8 +2892,9 @@ body {
 
 .two-col {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
 }
 
 .inline-row {
@@ -2906,18 +2908,28 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
 }
 
 .field input,
 .field select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 9px 11px;
   border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--text);
   font-size: 13px;
+}
+
+.field input:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--blue);
 }
 
 .field small {
@@ -2930,8 +2942,15 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding-top: 6px;
+}
+
+@media (max-width: 480px) {
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Loading Skeletons */
