@@ -2375,9 +2375,11 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     loadFeed();
     startParallaxCoverCarousels();
+    startSnowfall();
   } else {
     clearTimeout(pollTimer);
     stopParallaxCoverCarousels();
+    stopSnowfall();
   }
 });
 
@@ -2808,8 +2810,196 @@ function initViewMode() {
   syncFilterControls();
 }
 
+const _snowState = {
+  enabled: true,
+  rafId: 0,
+  flakes: [],
+  bursts: [],
+  w: 0,
+  h: 0,
+  lastTs: 0,
+};
+
+function _makeFlake(w, h, randomY = false) {
+  const depth = Math.random();
+  return {
+    x: Math.random() * w,
+    y: randomY ? Math.random() * h : -8 - Math.random() * 24,
+    r: 1.1 + depth * 2.1,
+    vy: 16 + depth * 28,
+    vx: -8 + Math.random() * 16,
+    phase: Math.random() * Math.PI * 2,
+    freq: 0.45 + Math.random() * 0.7,
+    alpha: 0.25 + depth * 0.5,
+  };
+}
+
+function _resizeSnowCanvas() {
+  const canvas = $("nxSnowCanvas");
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  _snowState.w = w;
+  _snowState.h = h;
+  canvas.width = Math.max(1, Math.floor(w * dpr));
+  canvas.height = Math.max(1, Math.floor(h * dpr));
+  const ctx = canvas.getContext("2d");
+  if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const targetCount = isMobilePerfMode() ? 24 : 52;
+  while (_snowState.flakes.length < targetCount) {
+    _snowState.flakes.push(_makeFlake(w, h, true));
+  }
+  if (_snowState.flakes.length > targetCount) {
+    _snowState.flakes.length = targetCount;
+  }
+}
+
+function stopSnowfall() {
+  if (_snowState.rafId) {
+    cancelAnimationFrame(_snowState.rafId);
+    _snowState.rafId = 0;
+  }
+  _snowState.lastTs = 0;
+}
+
+function startSnowfall() {
+  stopSnowfall();
+  if (!_snowState.enabled || document.visibilityState === "hidden") return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+  const canvas = $("nxSnowCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  _resizeSnowCanvas();
+
+  const step = (ts) => {
+    if (!_snowState.enabled || document.visibilityState === "hidden") {
+      _snowState.rafId = 0;
+      return;
+    }
+    const dt = _snowState.lastTs ? Math.min(0.05, (ts - _snowState.lastTs) / 1000) : 0.016;
+    _snowState.lastTs = ts;
+    const { w, h, flakes, bursts } = _snowState;
+    ctx.clearRect(0, 0, w, h);
+    const isDark = getEffectiveTheme() === "dark";
+    const rgb = isDark ? "226, 238, 255" : "96, 165, 250";
+
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      f.phase += dt * f.freq;
+      f.y += f.vy * dt;
+      f.x += (f.vx + Math.sin(f.phase) * 14) * dt;
+      if (f.y > h + 10) {
+        flakes[i] = _makeFlake(w, h, false);
+        continue;
+      }
+      if (f.x < -10) f.x = w + 10;
+      else if (f.x > w + 10) f.x = -10;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgb}, ${(isDark ? f.alpha : f.alpha * 0.65).toFixed(3)})`;
+      ctx.fill();
+    }
+
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        bursts.splice(i, 1);
+        continue;
+      }
+      b.vy += 120 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      const op = Math.max(0, b.life / b.maxLife) * 0.9;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${b.rgb}, ${op.toFixed(3)})`;
+      ctx.fill();
+    }
+
+    _snowState.rafId = requestAnimationFrame(step);
+  };
+  _snowState.rafId = requestAnimationFrame(step);
+}
+
+function triggerSnowBurst(originEl) {
+  if (!_snowState.enabled || !originEl) return;
+  const rect = originEl.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.35;
+  const palette = ["248, 250, 252", "125, 211, 252", "251, 191, 36", "244, 63, 94", "52, 211, 153"];
+  for (let i = 0; i < 22; i++) {
+    const angle = -Math.PI + Math.random() * Math.PI * 1.4;
+    const speed = 55 + Math.random() * 115;
+    const maxLife = 0.75 + Math.random() * 0.55;
+    _snowState.bursts.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      r: 1.5 + Math.random() * 2.2,
+      life: maxLife,
+      maxLife,
+      rgb: palette[i % palette.length],
+    });
+  }
+}
+
+function setChristmasMode(enabled) {
+  _snowState.enabled = Boolean(enabled);
+  document.documentElement.dataset.xmas = _snowState.enabled ? "on" : "off";
+  try {
+    localStorage.setItem("nx_xmas_mode", _snowState.enabled ? "1" : "0");
+  } catch (_) {}
+  const btn = $("xmasToggleBtn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(_snowState.enabled));
+    const label = _snowState.enabled ? "Turn off Christmas mode" : "Turn on Christmas mode";
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+  if (_snowState.enabled) {
+    startSnowfall();
+  } else {
+    stopSnowfall();
+    const canvas = $("nxSnowCanvas");
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+}
+
+function initChristmasVibe() {
+  let enabled = true;
+  try {
+    const saved = localStorage.getItem("nx_xmas_mode");
+    if (saved === "0") enabled = false;
+  } catch (_) {}
+  setChristmasMode(enabled);
+
+  const toggleBtn = $("xmasToggleBtn");
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      setChristmasMode(!_snowState.enabled);
+      if (_snowState.enabled) triggerSnowBurst(toggleBtn);
+    });
+  }
+  const logo = $("brandLogo");
+  if (logo) {
+    logo.addEventListener("click", () => triggerSnowBurst(logo));
+  }
+  window.addEventListener("resize", () => {
+    if (_snowState.enabled) _resizeSnowCanvas();
+  }, { passive: true });
+}
+
 (async function init() {
   initThemeToggle();
+  initChristmasVibe();
   initViewMode();
   initMobileChrome();
   initParallaxBg();
