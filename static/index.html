@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=53" />
+  <link rel="stylesheet" href="/styles.css?v=54" />
 </head>
 <body>
   <!-- Top Neon Scroll Progress Hairline -->
@@ -689,9 +689,9 @@
             </h4>
             <span class="ai-preset-badge" id="aiPresetBadge">300+ models</span>
           </div>
-          <label class="field">
-            <span>AI Provider</span>
-            <select id="setAiProvider">
+          <div class="field">
+            <span class="field-label">AI Provider</span>
+            <select id="setAiProvider" aria-label="AI Provider">
               <option value="openrouter">OpenRouter — 300+ models</option>
               <option value="openai">OpenAI — GPT-4o / o3</option>
               <option value="gemini">Google Gemini — Gemini 2.5</option>
@@ -700,7 +700,7 @@
               <option value="ollama">Ollama (Local) — No key required</option>
               <option value="custom">Custom — OpenAI-compatible endpoint</option>
             </select>
-          </label>
+          </div>
           <label class="field">
             <span>Model</span>
             <input type="text" id="setAiModel" placeholder="openrouter/free" autocomplete="off" />
@@ -736,16 +736,16 @@
             <input type="checkbox" id="setTgEnabled" />
             <span>Send Telegram alerts to my account</span>
           </label>
-          <label class="field">
-            <span>Alert Mode</span>
-            <select id="setTgMode">
+          <div class="field">
+            <span class="field-label">Alert Mode</span>
+            <select id="setTgMode" aria-label="Alert Mode">
               <option value="all">Every change (all repo commits &amp; updates)</option>
               <option value="all_games">All game updates &amp; new games (any game)</option>
               <option value="priority">My Games &amp; Shader Chain only (Recommended)</option>
               <option value="watchlist">My Games watchlist only</option>
             </select>
             <small id="tgModeHint">Alerts on updates to your tracked games plus global shader chain changes.</small>
-          </label>
+          </div>
           <label class="field">
             <span>Telegram Bot Token</span>
             <input type="password" id="setTgToken" placeholder="123456:ABC-DEF... (from @BotFather)" autocomplete="off" />
@@ -803,6 +803,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=49"></script>
+  <script src="/app.js?v=50"></script>
 </body>
 </html>

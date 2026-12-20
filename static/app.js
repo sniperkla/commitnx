@@ -3064,8 +3064,15 @@ function _ensureSelectPopover() {
       }
     });
     window.addEventListener("resize", () => closeCustomSelect(false), { passive: true });
-    const main = $("mainContent");
-    if (main) main.addEventListener("scroll", () => closeCustomSelect(false), { passive: true });
+    document.addEventListener(
+      "scroll",
+      (e) => {
+        if (!_customSelectState.activeSel) return;
+        if (pop.contains(e.target)) return;
+        closeCustomSelect(false);
+      },
+      { passive: true, capture: true }
+    );
   }
   return pop;
 }
@@ -3097,7 +3104,8 @@ function closeCustomSelect(restoreFocus = false) {
   const { popover, activeTrigger, activeWrap } = _customSelectState;
   if (popover) {
     popover.classList.add("hidden");
-    popover.classList.remove("is-open", "is-up");
+    popover.classList.remove("is-open", "is-up", "is-field");
+    popover.style.width = "";
   }
   if (activeTrigger) {
     activeTrigger.setAttribute("aria-expanded", "false");
@@ -3127,11 +3135,22 @@ function openCustomSelect(sel, trigger, wrap) {
     })
     .join("");
 
+  const isField = wrap.classList.contains("nx-select-field");
   pop.classList.remove("hidden", "is-open", "is-up");
+  pop.classList.toggle("is-field", isField);
+
   const rect = trigger.getBoundingClientRect();
-  const minW = Math.max(rect.width, 152);
-  pop.style.minWidth = `${Math.round(minW)}px`;
-  pop.style.maxWidth = `${Math.min(340, window.innerWidth - 16)}px`;
+  const maxViewportW = Math.max(180, window.innerWidth - 16);
+  if (isField) {
+    const fieldW = Math.min(Math.round(rect.width), maxViewportW);
+    pop.style.width = `${fieldW}px`;
+    pop.style.minWidth = `${fieldW}px`;
+    pop.style.maxWidth = `${maxViewportW}px`;
+  } else {
+    pop.style.width = "";
+    pop.style.minWidth = `${Math.round(Math.max(rect.width, 160))}px`;
+    pop.style.maxWidth = `${Math.min(360, maxViewportW)}px`;
+  }
 
   const popRect = pop.getBoundingClientRect();
   const spaceBelow = window.innerHeight - rect.bottom - 10;
