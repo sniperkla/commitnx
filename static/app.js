@@ -1083,7 +1083,8 @@ function renderAiStatusBadge(res) {
   const code = String(res.status).toLowerCase();
   const meta = AI_STATUS_META[code] || AI_STATUS_META.unknown;
   const label = res.status_label || meta.label;
-  return `<span class="pill pill-status ${meta.cls}" title="AI-assessed playability status">${meta.icon()}<span>${esc(label)}</span></span>`;
+  const tip = res.status_reason ? `${label}: ${res.status_reason}` : "AI-assessed playability status";
+  return `<span class="pill pill-status ${meta.cls}" title="${esc(tip)}">${meta.icon()}<span>${esc(label)}</span></span>`;
 }
 
 function renderAiBoxInner(tid, res) {
@@ -1094,6 +1095,11 @@ function renderAiBoxInner(tid, res) {
     ? `<span class="pill pill-cat" title="Tailored for your device">${esc(res.device_label)}</span>`
     : "";
   const statusBadge = renderAiStatusBadge(res);
+  const statusCode = String(res.status || "unknown").toLowerCase();
+  const statusMeta = AI_STATUS_META[statusCode] || AI_STATUS_META.unknown;
+  const verdictHtml = res.status_reason
+    ? `<div class="game-ai-verdict game-ai-verdict-${esc(statusCode)}"><strong>${esc(res.status_label || statusMeta.label)}:</strong> ${esc(res.status_reason)}</div>`
+    : "";
   return `
     <div class="game-ai-header">
       <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span>${statusBadge}</span>
@@ -1104,6 +1110,7 @@ function renderAiBoxInner(tid, res) {
         <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
       </div>
     </div>
+    ${verdictHtml}
     <div class="ai-md">${renderAiMarkdown(res.summary)}</div>
     ${filesList}
   `;

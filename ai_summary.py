@@ -308,7 +308,8 @@ def call_chat_completion(
     }
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    if provider == "openrouter" or "openrouter.ai" in norm_url.lower():
+    is_openrouter = provider == "openrouter" or "openrouter.ai" in norm_url.lower()
+    if is_openrouter:
         headers["HTTP-Referer"] = APP_REFERER
         headers["X-Title"] = "NXNative News"
 
@@ -318,6 +319,8 @@ def call_chat_completion(
         "temperature": 0.25,
         "max_tokens": max_tokens,
     }
+    if is_openrouter:
+        payload["reasoning"] = {"effort": "low"}
     req = urllib.request.Request(
         norm_url,
         data=json.dumps(payload).encode("utf-8"),
@@ -363,10 +366,10 @@ def call_chat_completion(
     if isinstance(content, list):
         parts = [p.get("text", "") for p in content if isinstance(p, dict) and p.get("text")]
         content = "\n".join(parts)
-    text = (content or "").strip()
-    if not text and msg.get("reasoning"):
-        text = str(msg.get("reasoning")).strip()
+    text = re.sub(r"(?is)<think>.*?</think>\s*", "", (content or "")).strip()
     if not text:
+        if msg.get("reasoning"):
+            return False, "Model used its full token budget on internal reasoning before writing the summary. Click Regenerate or pick a faster non-reasoning model."
         return False, "AI provider returned an empty response."
     return True, text
 
@@ -434,6 +437,7 @@ def _format_device_context(device_info: dict | None) -> tuple[str, str]:
 
 
 _STATUS_LINE_RE = re.compile(r"^[\s>*_`#-]*STATUS\s*[:\-]\s*[*_`\[]*([^\r\n*_`\]]+)[*_`\]]*\s*$", re.IGNORECASE)
+_STATUS_REASON_RE = re.compile(r"^[\s>*_`#-]*STATUS[_\s]?REASON\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE)
 
 _STATUS_LABELS = {
     "playable": "Playable",
@@ -445,6 +449,8 @@ _STATUS_LABELS = {
 
 
 def _normalize_status_value(raw: str) -> tuple[str, str]:
+    if "|" in (raw or ""):
+        return "unknown", _STATUS_LABELS["unknown"]
     low = re.sub(r"\s+", " ", (raw or "").strip().lower())
     if any(k in low for k in ("not playable", "unplayable", "doesn't boot", "does not boot", "won't boot", "fails to boot", "broken", "crash")):
         return "unplayable", _STATUS_LABELS["unplayable"]
@@ -457,40 +463,59 @@ def _normalize_status_value(raw: str) -> tuple[str, str]:
     return "unknown", _STATUS_LABELS["unknown"]
 
 
-def _extract_playability_status(text: str) -> tuple[str, str, str]:
-    """Parse `STATUS: ...` line from AI output (with fallback scan) and strip it from Markdown."""
+def _extract_playability_status(text: str) -> tuple[str, str, str, str]:
+    """Parse `STATUS:` and `STATUS_REASON:` lines from AI output and strip them from Markdown."""
     raw_text = (text or "").strip()
     if not raw_text:
-        return "unknown", _STATUS_LABELS["unknown"], ""
+        return "unknown", _STATUS_LABELS["unknown"], "", ""
 
     lines = raw_text.splitlines()
+    code = ""
+    label = ""
+    reason = ""
+    remove_indices: set[int] = set()
     checked = 0
     for idx, line in enumerate(lines):
         stripped = line.strip()
         if not stripped:
             continue
-        m = _STATUS_LINE_RE.match(stripped)
-        if m:
-            code, label = _normalize_status_value(m.group(1))
-            remaining = lines[:idx] + lines[idx + 1:]
-            cleaned = "\n".join(remaining).lstrip("\r\n ")
-            return code, label, cleaned
+        if not code:
+            m = _STATUS_LINE_RE.match(stripped)
+            if m and "|" not in m.group(1):
+                code, label = _normalize_status_value(m.group(1))
+                remove_indices.add(idx)
+                continue
+        if not reason:
+            rm = _STATUS_REASON_RE.match(stripped)
+            if rm:
+                reason = rm.group(1).strip().strip("*` ")[:260]
+                remove_indices.add(idx)
+                continue
         checked += 1
-        if checked >= 3:
+        if checked >= 4:
             break
 
-    # Fallback: scan the Playability & Status section (or leading text) if the model omitted STATUS:
-    sec_match = re.search(r"(?is)playability\s*&?\s*status(.*?)(?:\n###\s|$)", raw_text)
-    sample = (sec_match.group(1) if sec_match else raw_text[:600]).lower()
+    if remove_indices:
+        cleaned = "\n".join(l for i, l in enumerate(lines) if i not in remove_indices).lstrip("\r\n ")
+    else:
+        cleaned = raw_text
+
+    if code:
+        return code, label, reason, cleaned
+
+    # Fallback: scan the Playability & Status section only (ignoring any lines with '|')
+    sec_match = re.search(r"(?is)###\s*playability\s*&?\s*status(.*?)(?:\n###\s|$)", cleaned)
+    raw_sample = sec_match.group(1) if sec_match else ""
+    sample = "\n".join(l for l in raw_sample.splitlines() if "|" not in l).lower()
     if re.search(r"\b(not\s+playable|unplayable|doesn't\s+boot|does\s+not\s+boot|won't\s+boot|fails\s+to\s+boot|crashes\s+(?:on|at)\s+launch)\b", sample):
-        return "unplayable", _STATUS_LABELS["unplayable"], raw_text
+        return "unplayable", _STATUS_LABELS["unplayable"], reason, cleaned
     if re.search(r"\b(in-game|in\s+game|reaches\s+gameplay|enters\s+gameplay)\b", sample):
-        return "ingame", _STATUS_LABELS["ingame"], raw_text
+        return "ingame", _STATUS_LABELS["ingame"], reason, cleaned
     if re.search(r"\b(bootable|boots\s+to|reaches\s+(?:title|menu|intro))\b", sample):
-        return "bootable", _STATUS_LABELS["bootable"], raw_text
+        return "bootable", _STATUS_LABELS["bootable"], reason, cleaned
     if re.search(r"\bplayable\b", sample):
-        return "playable", _STATUS_LABELS["playable"], raw_text
-    return "unknown", _STATUS_LABELS["unknown"], raw_text
+        return "playable", _STATUS_LABELS["playable"], reason, cleaned
+    return "unknown", _STATUS_LABELS["unknown"], reason, cleaned
 
 
 def summarize_game(
@@ -565,16 +590,21 @@ def summarize_game(
     system_prompt = (
         "You are an expert analyst for the nxnative Nintendo Switch / Switch 2 static recompiler project (macOS Apple Silicon & iOS/iPadOS Metal). "
         "Given the real files from dm/games/<TITLE_ID>, recent commits, and the user's detected device, write a concise, practical guide.\n"
-        "Start your response on line 1 with EXACTLY one status line choosing the best match from the evidence:\n"
-        "STATUS: Playable | In-Game | Bootable | Not Playable | Unknown\n"
-        "(Example: `STATUS: Playable` or `STATUS: In-Game` or `STATUS: Bootable` or `STATUS: Not Playable` or `STATUS: Unknown`)\n\n"
+        "Start your response with EXACTLY these two lines (no preamble):\n"
+        "STATUS: <one of: Playable, In-Game, Bootable, Not Playable, Unknown>\n"
+        "STATUS_REASON: <one short sentence explaining why you chose this status for the user's device, citing the repo evidence>\n\n"
         "Then use these exact Markdown headings (keep each section tight, 2-4 bullets max, no fluff):\n"
         "### Playability & Status\n"
         "### How to Run Well (For Your Device)\n"
         "### Key Files & Patches\n"
         "### Recent Progress\n\n"
+        "Status criteria (judge specifically for the user's detected device, e.g. Mac vs iPhone):\n"
+        "- Playable: Runs through gameplay well on the user's device with no major blockers.\n"
+        "- In-Game: Enters gameplay on the user's device, but has notable issues, crashes, or later areas remain untested/WIP.\n"
+        "- Bootable: Only boots to intro, title screen, or menus without reaching gameplay.\n"
+        "- Not Playable: Fails to boot or crashes immediately on launch on the user's device.\n"
+        "- Unknown: Playability status is not documented in the repo files or commits yet.\n\n"
         "Rules:\n"
-        "- Pick `Playable` if the game runs well through gameplay, `In-Game` if it enters gameplay with notable issues/WIP status, `Bootable` if it only boots to intro/menus, `Not Playable` if it fails to boot or crashes immediately, and `Unknown` if status is not documented in the repo yet.\n"
         "- Ground every flag, setting, patch, FPS/resolution note, and issue strictly in the provided files and commits.\n"
         "- Tailor 'How to Run Well (For Your Device)' to the user's detected device (e.g. Mac Apple Silicon vs iPhone/iPad: Metal shader compilation, memory/RAM headroom on iPhone vs Mac, resolution/FPS trade-offs, and any device-relevant workarounds).\n"
         "- Highlight any build/runtime flags, game.tsv settings, shader/audio/controller workarounds, or known crashes.\n"
@@ -590,13 +620,13 @@ def summarize_game(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        max_tokens=800,
-        timeout=50,
+        max_tokens=2400,
+        timeout=60,
     )
     if not ok:
         return {"ok": False, "error": summary_text}
 
-    status_code, status_label, cleaned_summary = _extract_playability_status(summary_text)
+    status_code, status_label, status_reason, cleaned_summary = _extract_playability_status(summary_text)
 
     result = {
         "ok": True,
@@ -607,6 +637,7 @@ def summarize_game(
         "device_label": device_label,
         "status": status_code,
         "status_label": status_label,
+        "status_reason": status_reason,
         "github_url": folder["github_url"],
         "files_analyzed": [rel for rel, _ in folder["files"]],
         "summary": cleaned_summary,

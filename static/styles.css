@@ -1484,3 +1484,20 @@ body {
   color: var(--text-2);
   border: 1px solid var(--border);
 }
+
+.game-ai-verdict {
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-left: 3px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+
+.game-ai-verdict-playable { border-left-color: var(--green); }
+.game-ai-verdict-ingame { border-left-color: var(--blue); }
+.game-ai-verdict-bootable { border-left-color: var(--amber); }
+.game-ai-verdict-unplayable { border-left-color: var(--red); }
+.game-ai-verdict-unknown { border-left-color: var(--text-2); }
