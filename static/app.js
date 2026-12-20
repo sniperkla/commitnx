@@ -57,6 +57,18 @@ function getEffectiveViewMode() {
   return isMobileViewport() ? "card" : state.viewMode;
 }
 
+const TG_MODE_HINTS = {
+  all: "Sends a Telegram alert for every new commit in the repository (games, shaders, core, tools, and docs).",
+  all_games: "Sends an alert whenever any Switch 1 or Switch 2 game is updated or newly added, even if not in My Games.",
+  priority: "Sends an alert for your tracked My Games plus global Shader Chain changes that affect all games.",
+  watchlist: "Sends an alert only when one of your tracked My Games is directly updated.",
+};
+
+function updateTgModeHint(mode) {
+  const el = $("tgModeHint");
+  if (el) el.textContent = TG_MODE_HINTS[mode] || TG_MODE_HINTS.priority;
+}
+
 const AI_PRESETS = {
   openrouter: { name: "OpenRouter", badge: "300+ models", endpoint: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free", keyPlaceholder: "sk-or-v1-... (encrypted at rest)", keyOptional: false },
   openai: { name: "OpenAI", badge: "GPT-4o / o3", endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", keyPlaceholder: "sk-... (encrypted at rest)", keyOptional: false },
@@ -1305,7 +1317,9 @@ function openSettingsModal(focusSection = "") {
     : "";
 
   $("setTgEnabled").checked = Boolean(tg.enabled);
-  $("setTgMode").value = tg.mode || "priority";
+  const tgMode = TG_MODE_HINTS[tg.mode] ? tg.mode : "priority";
+  $("setTgMode").value = tgMode;
+  updateTgModeHint(tgMode);
   $("setTgToken").value = "";
   $("setTgToken").placeholder = tg.has_token
     ? "Saved (encrypted) — leave blank to keep"
@@ -2160,6 +2174,10 @@ function wireEvents() {
   $("closeSettingsBtn").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
   $("settingsModal").addEventListener("click", (e) => {
     if (e.target === $("settingsModal")) $("settingsModal").classList.add("hidden");
+  });
+
+  $("setTgMode").addEventListener("change", (e) => {
+    updateTgModeHint(e.target.value);
   });
 
   $("testTgBtn").addEventListener("click", async () => {

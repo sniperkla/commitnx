@@ -395,10 +395,10 @@ def sync_commits(per_page: int = 30, notify: bool = False) -> dict:
         import telegram_notify
 
         for sub in db.get_all_enabled_telegram_subscribers():
-            html_msg, is_priority = telegram_notify.build_commit_alert_html(
-                new_commits, sub["watchlist"], repo
+            html_msg, should_send = telegram_notify.build_commit_alert_html(
+                new_commits, sub["watchlist"], repo, mode=sub["mode"]
             )
-            if html_msg and (sub["mode"] == "all" or is_priority):
+            if html_msg and should_send:
                 telegram_notify.send_telegram_message(sub["bot_token"], sub["chat_id"], html_msg)
 
     return {

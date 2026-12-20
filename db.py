@@ -421,7 +421,7 @@ def update_user_telegram(
     chat_id: str | None = None,
 ) -> None:
     now = datetime.now(timezone.utc).isoformat()
-    if mode not in ("priority", "all"):
+    if mode not in ("all", "all_games", "priority", "watchlist"):
         mode = "priority"
     with _lock:
         conn = get_conn()

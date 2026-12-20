@@ -54,13 +54,24 @@ def send_telegram_message(bot_token: str, chat_id: str, html_text: str) -> tuple
         return False, _redact_token(str(e), bot_token)
 
 
-def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo: str) -> tuple[str | None, bool]:
+def build_commit_alert_html(
+    new_commits: list[dict],
+    watchlist: list[dict],
+    repo: str,
+    mode: str = "priority",
+) -> tuple[str | None, bool]:
     """
     Build a clean Telegram HTML digest for newly synced commits.
-    Returns (html_text, is_priority_hit) where is_priority_hit is True if watchlist or shader chain matched.
+    Returns (html_text, should_send) evaluated against the subscriber's alert mode:
+      - "all": every repo commit / change
+      - "all_games": any Switch 1 or Switch 2 game update or newly added game
+      - "priority": My Games watchlist hits or Shader Chain changes
+      - "watchlist": My Games watchlist hits only
     """
     if not new_commits:
         return None, False
+
+    mode = mode if mode in ("all", "all_games", "priority", "watchlist") else "priority"
 
     watch_terms = [
         (w["label"], (w.get("query") or "").lower(), (w.get("title_id") or "").lower())
@@ -94,7 +105,18 @@ def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo
                 if label not in watchlist_hits:
                     watchlist_hits.append(label)
 
-    is_priority = bool(watchlist_hits or shader_changed)
+    if mode == "all":
+        should_send = True
+    elif mode == "all_games":
+        should_send = bool(updated_games or new_games_added)
+    elif mode == "watchlist":
+        should_send = bool(watchlist_hits)
+    else:
+        should_send = bool(watchlist_hits or shader_changed)
+
+    if not should_send:
+        return None, False
+
     n = len(new_commits)
     lines = [
         f"🎮 <b>NXNative News</b> — <b>{n}</b> new commit{'s' if n != 1 else ''} ({html.escape(repo)})"
@@ -113,7 +135,8 @@ def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo
         lines.append(f"🕹 <b>Games Touched:</b> {html.escape(', '.join(updated_games[:8]))}")
 
     lines.append("")
-    for c in new_commits[:5]:
+    max_items = 10 if mode == "all" else 5
+    for c in new_commits[:max_items]:
         headline = html.escape(c.get("headline", c.get("subject", "")))
         sha = html.escape(c.get("short_sha", ""))
         url = c.get("html_url", "")
@@ -122,7 +145,7 @@ def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo
         else:
             lines.append(f"• <code>{sha}</code> {headline}")
 
-    if len(new_commits) > 5:
-        lines.append(f"<i>…and {len(new_commits) - 5} more commits</i>")
+    if len(new_commits) > max_items:
+        lines.append(f"<i>…and {len(new_commits) - max_items} more commits</i>")
 
-    return "\n".join(lines), is_priority
+    return "\n".join(lines), True

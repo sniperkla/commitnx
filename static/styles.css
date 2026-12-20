@@ -3043,6 +3043,66 @@ body {
   color: var(--text-2);
 }
 
+.settings-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.section-ico-ai {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.12);
+}
+
+.section-ico-telegram {
+  color: #229ed9;
+  background: rgba(34, 158, 217, 0.13);
+}
+
+.section-ico-github {
+  color: #24292f;
+  background: rgba(36, 41, 47, 0.1);
+}
+
+:root[data-theme="dark"] .section-ico-ai {
+  color: #a78bfa;
+  background: rgba(167, 139, 250, 0.16);
+}
+
+:root[data-theme="dark"] .section-ico-telegram {
+  color: #2aabee;
+  background: rgba(42, 171, 238, 0.16);
+}
+
+:root[data-theme="dark"] .section-ico-github {
+  color: #f0f6fc;
+  background: rgba(240, 246, 252, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .section-ico-ai {
+    color: #a78bfa;
+    background: rgba(167, 139, 250, 0.16);
+  }
+  :root:not([data-theme="light"]) .section-ico-telegram {
+    color: #2aabee;
+    background: rgba(42, 171, 238, 0.16);
+  }
+  :root:not([data-theme="light"]) .section-ico-github {
+    color: #f0f6fc;
+    background: rgba(240, 246, 252, 0.12);
+  }
+}
+
 .two-col {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
