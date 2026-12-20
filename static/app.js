@@ -2837,16 +2837,15 @@ function _makeFlake(w, h, randomY = false) {
 function _resizeSnowCanvas() {
   const canvas = $("nxSnowCanvas");
   if (!canvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = window.innerWidth;
   const h = window.innerHeight;
   _snowState.w = w;
   _snowState.h = h;
-  canvas.width = Math.max(1, Math.floor(w * dpr));
-  canvas.height = Math.max(1, Math.floor(h * dpr));
+  canvas.width = Math.max(1, Math.floor(w));
+  canvas.height = Math.max(1, Math.floor(h));
   const ctx = canvas.getContext("2d");
-  if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const targetCount = isMobilePerfMode() ? 24 : 52;
+  if (ctx) ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const targetCount = isMobilePerfMode() ? 18 : 38;
   while (_snowState.flakes.length < targetCount) {
     _snowState.flakes.push(_makeFlake(w, h, true));
   }
