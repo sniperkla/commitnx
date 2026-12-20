@@ -3313,6 +3313,20 @@ function _warmSfxPipeline(ctx) {
   } catch (_) {}
 }
 
+function _syncSfxToggleBtn() {
+  const btn = $("sfxToggleBtn");
+  if (!btn) return;
+  const active = Boolean(_sfxState.enabled && _sfxState.ctx && _sfxState.ctx.state === "running");
+  btn.setAttribute("aria-pressed", String(active));
+  const label = active
+    ? "Sound effects on (click to mute)"
+    : _sfxState.enabled
+      ? "Click to enable sound effects"
+      : "Sound effects muted (click to enable)";
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+}
+
 function _getSfxCtx(allowCreate = true) {
   if (!_sfxState.ctx) {
     if (!allowCreate) return null;
@@ -3325,6 +3339,7 @@ function _getSfxCtx(allowCreate = true) {
           _sfxState.unlocked = true;
           _warmSfxPipeline(_sfxState.ctx);
         }
+        _syncSfxToggleBtn();
       };
     } catch (_) {
       return null;
@@ -3338,6 +3353,7 @@ function _getSfxCtx(allowCreate = true) {
           _sfxState.unlocked = true;
           _warmSfxPipeline(_sfxState.ctx);
         }
+        _syncSfxToggleBtn();
       })
       .catch(() => {});
   }
@@ -3626,18 +3642,22 @@ function setSfxMode(enabled, playPreview = false) {
     cancelHoverSfx();
     cancelModalSfx();
   }
-  const btn = $("sfxToggleBtn");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(_sfxState.enabled));
-    const label = _sfxState.enabled ? "Sound effects on (click to mute)" : "Sound effects muted (click to enable)";
-    btn.title = label;
-    btn.setAttribute("aria-label", label);
-  }
+  _syncSfxToggleBtn();
   if (_sfxState.enabled && playPreview) {
     const ctx = _getSfxCtx(true);
     if (ctx) {
-      if (ctx.state === "running") _playSw1CommercialClick(ctx, 0.9);
-      else ctx.resume().then(() => _playSw1CommercialClick(ctx, 0.9)).catch(() => {});
+      if (ctx.state === "running") {
+        _syncSfxToggleBtn();
+        _playSw1CommercialClick(ctx, 0.9);
+      } else {
+        ctx
+          .resume()
+          .then(() => {
+            _syncSfxToggleBtn();
+            _playSw1CommercialClick(ctx, 0.9);
+          })
+          .catch(() => {});
+      }
     }
   }
 }
@@ -3653,6 +3673,7 @@ function initSfx() {
   // Eagerly attempt AudioContext init on load (works immediately when browser allows autoplay)
   if (enabled) {
     _getSfxCtx(true);
+    _syncSfxToggleBtn();
   }
 
   const UNLOCK_EVENTS = ["pointerdown", "mousedown", "click", "touchstart", "keydown"];
