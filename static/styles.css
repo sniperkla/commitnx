@@ -1793,6 +1793,9 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 #mainContent[data-view-mode="grid"] .card-top {
@@ -1911,6 +1914,9 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-header {
@@ -1918,12 +1924,17 @@ body {
   align-items: stretch;
   gap: 7px;
   margin-bottom: 9px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-title {
   gap: 6px;
   flex-wrap: nowrap;
+  width: 100%;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 #mainContent[data-view-mode="grid"] .game-ico-lg {
@@ -1935,7 +1946,7 @@ body {
 #mainContent[data-view-mode="grid"] .game-group-title h3 {
   font-size: 14px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1947,6 +1958,8 @@ body {
 
 #mainContent[data-view-mode="grid"] .game-group-actions {
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-actions .btn-sm {
@@ -1958,6 +1971,8 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
 }
 
 #mainContent[data-view-mode="grid"] .game-update-list {
@@ -2603,6 +2618,8 @@ body {
   letter-spacing: -0.015em;
   line-height: 1.35;
   color: var(--text);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-desc {
@@ -2610,6 +2627,8 @@ body {
   font-size: 13px;
   line-height: 1.48;
   color: var(--text-2);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .clamp-2 {
@@ -2704,6 +2723,9 @@ body {
   padding: 15px 17px;
   box-shadow: var(--shadow), var(--card-rim);
   margin-bottom: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   transition: border-color 0.18s ease;
 }
 
@@ -2717,6 +2739,8 @@ body {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   margin-bottom: 10px;
 }
 
@@ -2725,12 +2749,16 @@ body {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .game-group-title h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .game-update-list {
@@ -2747,6 +2775,8 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .game-group-card.is-collapsed .game-group-header {
@@ -2775,18 +2805,28 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  min-width: 0;
+}
+
+.game-update-item > div {
+  min-width: 0;
+  flex: 1 1 0%;
 }
 
 .game-update-item strong {
   display: block;
   font-size: 13px;
   margin-bottom: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .game-update-item p {
   margin: 0;
   font-size: 12px;
   color: var(--text-2);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .empty-card {
