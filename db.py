@@ -95,6 +95,8 @@ def init_db() -> None:
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_commits_date ON commits(date DESC);
+                CREATE INDEX IF NOT EXISTS idx_commits_new_game ON commits(has_new_game, date DESC);
+                CREATE INDEX IF NOT EXISTS idx_commits_details ON commits(details_fetched);
 
                 CREATE TABLE IF NOT EXISTS settings (
                     key TEXT PRIMARY KEY,
@@ -608,6 +610,16 @@ def upsert_games(games: list[dict]) -> None:
             conn.close()
 
 
+def get_games_count() -> int:
+    with _lock:
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM games").fetchone()
+            return int(row["cnt"]) if row else 0
+        finally:
+            conn.close()
+
+
 def get_all_games() -> dict[str, dict]:
     with _lock:
         conn = get_conn()
@@ -704,6 +716,76 @@ def upsert_commit(commit: dict) -> bool:
             conn.close()
 
 
+def upsert_commits_bulk(commits: list[dict]) -> None:
+    """Upsert multiple commits in a single SQLite transaction."""
+    if not commits:
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    with _lock:
+        conn = get_conn()
+        try:
+            conn.executemany(
+                """
+                INSERT INTO commits (
+                    sha, short_sha, author, author_avatar, date, subject, body,
+                    html_url, files_json, details_fetched, category, headline,
+                    summary, affected_games_json, has_new_game, shader_chain_changed,
+                    is_global_impact, is_read, fetched_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                ON CONFLICT(sha) DO UPDATE SET
+                    files_json = excluded.files_json,
+                    details_fetched = excluded.details_fetched,
+                    category = excluded.category,
+                    headline = excluded.headline,
+                    summary = excluded.summary,
+                    affected_games_json = excluded.affected_games_json,
+                    has_new_game = excluded.has_new_game,
+                    shader_chain_changed = excluded.shader_chain_changed,
+                    is_global_impact = excluded.is_global_impact
+                """,
+                [
+                    (
+                        c["sha"],
+                        c["short_sha"],
+                        c["author"],
+                        c.get("author_avatar", ""),
+                        c["date"],
+                        c["subject"],
+                        c.get("body", ""),
+                        c["html_url"],
+                        json.dumps(c.get("files", [])),
+                        1 if c.get("details_fetched") else 0,
+                        c.get("category", "Core"),
+                        c.get("headline", c["subject"]),
+                        c.get("summary", ""),
+                        json.dumps(c.get("affected_games", [])),
+                        1 if c.get("has_new_game") else 0,
+                        1 if c.get("shader_chain_changed") else 0,
+                        1 if c.get("is_global_impact") else 0,
+                        now,
+                    )
+                    for c in commits
+                ],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def get_commit_files(sha: str) -> dict | None:
+    """Fetch cached file diff metadata for a single commit SHA."""
+    with _lock:
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT sha, files_json FROM commits WHERE sha = ?", (sha,)).fetchone()
+            if not row:
+                return None
+            all_files = json.loads(row["files_json"] or "[]")
+            return {"sha": row["sha"], "files_count": len(all_files), "files": all_files[:100]}
+        finally:
+            conn.close()
+
+
 def get_commits(
     limit: int = 100,
     user_id: int | None = None,
@@ -713,6 +795,7 @@ def get_commits(
     shader_only: bool = False,
     new_game_only: bool = False,
     include_all_files: bool = False,
+    include_files: bool = True,
 ) -> list[dict]:
     read_shas = get_user_read_shas(user_id) if user_id else set()
     with _lock:
@@ -751,7 +834,10 @@ def get_commits(
                 d = dict(r)
                 all_files = json.loads(d.pop("files_json") or "[]")
                 d["files_count"] = len(all_files)
-                d["files"] = all_files if include_all_files else all_files[:20]
+                if include_files:
+                    d["files"] = all_files if include_all_files else all_files[:20]
+                else:
+                    d["files"] = None
                 d["affected_games"] = json.loads(d.pop("affected_games_json") or "[]")
                 d["has_new_game"] = bool(d.get("has_new_game"))
                 d["shader_chain_changed"] = bool(d["shader_chain_changed"])

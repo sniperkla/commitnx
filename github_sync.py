@@ -35,6 +35,29 @@ def _http_get(url: str, token: str = "", timeout: int = 12) -> tuple[bytes, dict
         return data, resp_headers
 
 
+def _http_get_conditional(url: str, token: str = "", etag: str = "", timeout: int = 12) -> tuple[bytes | None, dict, bool]:
+    """Conditional GET using If-None-Match so unchanged GitHub polls return 304 (0 quota cost)."""
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/vnd.github+json",
+    }
+    if token and "api.github.com" in url:
+        headers["Authorization"] = f"Bearer {token}"
+    if etag:
+        headers["If-None-Match"] = etag
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read()
+            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+            return data, resp_headers, False
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            resp_headers = {k.lower(): v for k, v in (e.headers.items() if e.headers else [])}
+            return None, resp_headers, True
+        raise
+
+
 def _record_rate_limit(headers: dict) -> int | None:
     rem = headers.get("x-ratelimit-remaining")
     reset = headers.get("x-ratelimit-reset")
@@ -169,13 +192,12 @@ def _send_macos_notification(title: str, subtitle: str, body: str) -> None:
 
 
 def reanalyze_all_commits() -> int:
-    """Re-run analyzer on all cached commits using the latest game registry."""
+    """Re-run analyzer on all cached commits using the latest game registry (single transaction)."""
     games = db.get_all_games()
     commits = db.get_commits(limit=500, include_all_files=True)
-    for c in commits:
-        enriched = analyzer.analyze_commit(c, games)
-        db.upsert_commit(enriched)
-    return len(commits)
+    enriched_list = [analyzer.analyze_commit(c, games) for c in commits]
+    db.upsert_commits_bulk(enriched_list)
+    return len(enriched_list)
 
 
 def _fetch_commit_files(repo: str, sha: str, token: str) -> tuple[str, list[dict] | None, dict]:
@@ -211,10 +233,28 @@ def sync_commits(per_page: int = 30, notify: bool = False) -> dict:
         sync_games_registry(force=False, switch2_only=True)
 
     list_url = f"https://api.github.com/repos/{repo}/commits?sha={branch}&per_page={per_page}"
+    existing_shas_pre = db.get_existing_commit_shas()
+    has_missing_details = bool(db.get_commits_missing_details(limit=1))
+    cached_etag = settings.get("commits_etag", "") if (per_page == 30 and existing_shas_pre and not has_missing_details) else ""
     try:
-        raw, headers = _http_get(list_url, token=token, timeout=12)
+        raw, headers, not_modified = _http_get_conditional(list_url, token=token, etag=cached_etag, timeout=12)
         remaining = _record_rate_limit(headers)
-        items = json.loads(raw.decode("utf-8"))
+        if not_modified:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            db.update_settings({"last_sync": now_iso})
+            return {
+                "ok": True,
+                "new_count": 0,
+                "not_modified": True,
+                "details_fetched": 0,
+                "games_count": len(existing_games),
+                "last_sync": now_iso,
+                "rate_limit_remaining": db.get_settings().get("rate_limit_remaining", ""),
+            }
+        new_etag = headers.get("etag", "")
+        if per_page == 30 and new_etag:
+            db.update_settings({"commits_etag": new_etag})
+        items = json.loads((raw or b"[]").decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_msg = f"GitHub API HTTP {e.code}"
         if e.code == 403:

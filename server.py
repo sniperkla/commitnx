@@ -86,17 +86,45 @@ def run_sync_safe(notify: bool = False, per_page: int = 30) -> dict:
         _sync_lock.release()
 
 
-def run_backfill_safe(days: int = 7) -> dict:
+def start_sync_background(notify: bool = False, per_page: int = 30, force_games: bool = False) -> dict:
     if not _sync_lock.acquire(blocking=False):
-        return {"ok": True, "already_running": True}
+        return {"ok": True, "already_running": True, "syncing": True}
     _sync_status["running"] = True
-    try:
-        res = github_sync.backfill_commits(days=days)
-        _sync_status["last_result"] = res
-        return res
-    finally:
-        _sync_status["running"] = False
-        _sync_lock.release()
+
+    def _worker() -> None:
+        try:
+            if force_games:
+                github_sync.sync_games_registry(force=True)
+                github_sync.reanalyze_all_commits()
+            res = github_sync.sync_commits(per_page=per_page, notify=notify)
+            _sync_status["last_result"] = res
+        except Exception as e:
+            _sync_status["last_result"] = {"ok": False, "error": str(e)}
+        finally:
+            _sync_status["running"] = False
+            _sync_lock.release()
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True, "started": True, "syncing": True}
+
+
+def start_backfill_background(days: int = 7) -> dict:
+    if not _sync_lock.acquire(blocking=False):
+        return {"ok": True, "already_running": True, "syncing": True}
+    _sync_status["running"] = True
+
+    def _worker() -> None:
+        try:
+            res = github_sync.backfill_commits(days=days)
+            _sync_status["last_result"] = res
+        except Exception as e:
+            _sync_status["last_result"] = {"ok": False, "error": str(e)}
+        finally:
+            _sync_status["running"] = False
+            _sync_lock.release()
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True, "started": True, "syncing": True}
 
 
 def background_poller() -> None:
@@ -443,7 +471,7 @@ class NewsHandler(BaseHTTPRequestHandler):
             sess = self._get_current_session()
             uid = sess["user_id"] if sess else None
 
-            commits = db.get_commits(limit=250, user_id=uid)
+            commits = db.get_commits(limit=250, user_id=uid, include_files=False)
             watchlist = db.get_watchlist(uid)
             digest = build_digest(commits, watchlist)
 
@@ -462,6 +490,7 @@ class NewsHandler(BaseHTTPRequestHandler):
                 "poll_minutes": raw_settings.get("poll_minutes", "10"),
                 "last_sync": raw_settings.get("last_sync", ""),
                 "last_games_sync": raw_settings.get("last_games_sync", ""),
+                "games_count": db.get_games_count(),
                 "rate_limit_remaining": raw_settings.get("rate_limit_remaining", ""),
                 "has_token": bool(raw_settings.get("github_token", "").strip()),
                 "encryption": "AES-256-GCM" if crypto_util.HAS_AESGCM else "HMAC-Stream (dev)",
@@ -486,13 +515,25 @@ class NewsHandler(BaseHTTPRequestHandler):
                         "authenticated": bool(sess),
                         "username": sess["username"] if sess else "",
                         "role": sess.get("role", "user") if sess else "",
-                        "csrf_token": sess["csrf_token"] if sess else "",
+                    "csrf_token": sess["csrf_token"] if sess else "",
                     },
                     "syncing": _sync_status["running"],
                     "last_sync_result": _sync_status["last_result"],
                 },
                 use_etag=True,
             )
+            return
+
+        if path.startswith("/api/commit/") and path.endswith("/files"):
+            sha = path[len("/api/commit/"):-len("/files")].strip()
+            if not re.fullmatch(r"[0-9a-fA-F]{7,40}", sha):
+                self._send_json({"ok": False, "error": "Invalid commit SHA."}, status=400)
+                return
+            data = db.get_commit_files(sha)
+            if not data:
+                self._send_json({"ok": False, "error": "Commit not found."}, status=404)
+                return
+            self._send_json({"ok": True, **data}, use_etag=True)
             return
 
         if path == "/api/games":
@@ -701,11 +742,8 @@ class NewsHandler(BaseHTTPRequestHandler):
             sess = self._require_auth(admin_only=force_games)
             if not sess:
                 return
-            if force_games:
-                github_sync.sync_games_registry(force=True)
-                github_sync.reanalyze_all_commits()
-            res = run_sync_safe(notify=False, per_page=30)
-            self._send_json(res)
+            res = start_sync_background(notify=False, per_page=30, force_games=force_games)
+            self._send_json(res, status=202)
             return
 
         if path == "/api/backfill":
@@ -716,8 +754,8 @@ class NewsHandler(BaseHTTPRequestHandler):
                 days = max(1, min(int(body.get("days", 7)), 30))
             except (ValueError, TypeError):
                 days = 7
-            res = run_backfill_safe(days=days)
-            self._send_json(res, status=200 if res.get("ok") else 400)
+            res = start_backfill_background(days=days)
+            self._send_json(res, status=202)
             return
 
         if path == "/api/settings":

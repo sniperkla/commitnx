@@ -7,7 +7,7 @@ const state = {
   shaderOnly: false,
   platformFilter: "All", // All | Switch 2 | Switch
   categoryFilter: "All",
-  dateFilter: "all", // all | today | 24h | 7d
+  dateFilter: "today", // today | 24h | 7d | all
   includeGlobalInWatchlist: true,
   pickerPlatform: "All",
   authMode: "login", // login | register
@@ -42,6 +42,8 @@ const GAME_CARD_VISIBLE_UPDATES = 3;
 
 let pollTimer = null;
 let commitMap = new Map();
+let commitFilesCache = new Map();
+let gamesRegistryPromise = null;
 const $ = (id) => document.getElementById(id);
 
 const ICO = {
@@ -191,14 +193,27 @@ function requireLoginOrRun(fn) {
   fn();
 }
 
-async function loadGamesRegistry() {
-  try {
-    const data = await apiGet("/api/games");
-    state.knownGames = data.games || [];
-    if (!$("myGamesModal").classList.contains("hidden")) {
-      renderPickerResults();
+async function loadGamesRegistry(force = false) {
+  if (!force && state.knownGames.length) return state.knownGames;
+  if (!force && gamesRegistryPromise) return gamesRegistryPromise;
+  gamesRegistryPromise = (async () => {
+    try {
+      const data = await apiGet("/api/games");
+      state.knownGames = data.games || [];
+      if (!$("myGamesModal").classList.contains("hidden")) {
+        renderPickerResults();
+      }
+      if (state.tab === "games") {
+        renderMainContent();
+      }
+      return state.knownGames;
+    } catch (_) {
+      return state.knownGames;
+    } finally {
+      gamesRegistryPromise = null;
     }
-  } catch (_) {}
+  })();
+  return gamesRegistryPromise;
 }
 
 let lastGamesSyncSeen = "";
@@ -357,7 +372,8 @@ function renderAll() {
   } else {
     const bits = [`${s.repo || "seedds/nxnative"}`];
     if (s.last_sync) bits.push(`Updated ${relativeTime(s.last_sync)}`);
-    if (state.knownGames.length) bits.push(`${state.knownGames.length} games indexed`);
+    const gamesCount = state.knownGames.length || Number(s.games_count || 0);
+    if (gamesCount) bits.push(`${gamesCount} games indexed`);
     if (state.auth.authenticated && state.telegram.enabled) bits.push("Telegram ON");
     $("syncStatusText").textContent = bits.join(" · ");
   }
@@ -609,7 +625,7 @@ function hasActiveFilters() {
   return Boolean(
     state.platformFilter !== "All" ||
       state.categoryFilter !== "All" ||
-      state.dateFilter !== "all" ||
+      state.dateFilter !== "today" ||
       state.unreadOnly ||
       state.newGameOnly ||
       state.shaderOnly ||
@@ -929,7 +945,7 @@ function renderByGameView(container) {
   const q = state.search.trim().toLowerCase();
   const sg = state.selectedGame.trim().toLowerCase();
   const hasCommitOnlyFilter = Boolean(
-    state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All" || state.dateFilter !== "all"
+    state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All" || (state.dateFilter !== "all" && state.dateFilter !== "today")
   );
   const byGame = new Map();
 
@@ -1115,19 +1131,10 @@ function renderNewsCard(c) {
       : "";
 
   const totalFiles = typeof c.files_count === "number" ? c.files_count : (c.files ? c.files.length : 0);
-  const filesHtml =
-    c.files && c.files.length
-      ? `<ul class="tech-files">
-          ${c.files
-            .slice(0, 20)
-            .map(
-              (f) =>
-                `<li><span>${esc(f.filename)}</span><span><span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span></span></li>`
-            )
-            .join("")}
-          ${totalFiles > 20 ? `<li class="muted">…and ${totalFiles - 20} more files</li>` : ""}
-        </ul>`
-      : `<div class="muted">No file diff cached yet.</div>`;
+  const cachedFiles = commitFilesCache.get(c.sha) || c.files;
+  const filesHtml = cachedFiles
+    ? renderCommitFilesHtml(cachedFiles, totalFiles)
+    : `<div class="muted" data-files-slot="${esc(c.sha)}">${totalFiles ? "Loading file diff…" : "No file diff cached yet."}</div>`;
 
   const readBtn = state.auth.authenticated
     ? `<button class="btn-link" data-read-toggle="${esc(c.sha)}" data-is-read="${c.is_read}">
@@ -1177,12 +1184,50 @@ function renderNewsCard(c) {
   `;
 }
 
+function renderCommitFilesHtml(files, totalFiles) {
+  if (!files || !files.length) {
+    return `<div class="muted">No file diff cached yet.</div>`;
+  }
+  const shown = files.slice(0, 30);
+  const total = Math.max(totalFiles || 0, files.length);
+  return `<ul class="tech-files">
+    ${shown
+      .map(
+        (f) =>
+          `<li><span>${esc(f.filename)}</span><span><span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span></span></li>`
+      )
+      .join("")}
+    ${total > shown.length ? `<li class="muted">…and ${total - shown.length} more files</li>` : ""}
+  </ul>`;
+}
+
+async function loadCommitFilesInto(sha, box) {
+  const slot = box ? box.querySelector(`[data-files-slot="${sha}"]`) : null;
+  if (!slot) return;
+  if (commitFilesCache.has(sha)) {
+    const c = commitMap.get(sha);
+    slot.outerHTML = renderCommitFilesHtml(commitFilesCache.get(sha), c ? c.files_count : 0);
+    return;
+  }
+  try {
+    const res = await apiGet(`/api/commit/${encodeURIComponent(sha)}/files`);
+    const files = res.files || [];
+    commitFilesCache.set(sha, files);
+    slot.outerHTML = renderCommitFilesHtml(files, res.files_count || files.length);
+  } catch (_) {
+    slot.textContent = "Could not load file diff.";
+  }
+}
+
 function switchTab(tabName) {
   state.tab = tabName;
   state.page = 1;
   $("mainTabs").querySelectorAll(".tab").forEach((t) => {
     t.classList.toggle("active", t.dataset.tab === tabName);
   });
+  if (tabName === "games" && !state.knownGames.length) {
+    loadGamesRegistry();
+  }
   renderAll();
 }
 
@@ -1190,6 +1235,9 @@ function openMyGamesModal() {
   $("myGamesModal").classList.remove("hidden");
   renderTrackedPills();
   renderPickerResults();
+  if (!state.knownGames.length) {
+    loadGamesRegistry();
+  }
   $("pickerInput").focus();
 }
 
@@ -1233,8 +1281,12 @@ function wireEvents() {
       return;
     }
     if (target.dataset.toggleTech) {
-      const box = $(`tech-${target.dataset.toggleTech}`);
-      if (box) box.classList.toggle("hidden");
+      const sha = target.dataset.toggleTech;
+      const box = $(`tech-${sha}`);
+      if (box) {
+        const opened = !box.classList.toggle("hidden");
+        if (opened) loadCommitFilesInto(sha, box);
+      }
       return;
     }
     if (target.dataset.readToggle) {
@@ -1388,8 +1440,7 @@ function wireEvents() {
       state.syncing = true;
       renderAll();
       await apiPost("/api/sync", {});
-      await loadGamesRegistry();
-      await loadFeed();
+      scheduleNextPoll(true);
     });
   });
 
@@ -1470,7 +1521,7 @@ function wireEvents() {
   $("resetFiltersBtn").addEventListener("click", () => {
     state.platformFilter = "All";
     state.categoryFilter = "All";
-    state.dateFilter = "all";
+    state.dateFilter = "today";
     state.unreadOnly = false;
     state.newGameOnly = false;
     state.shaderOnly = false;
@@ -1605,8 +1656,7 @@ function wireEvents() {
       state.syncing = true;
       renderAll();
       await apiPost("/api/sync", { force_games: true });
-      await loadGamesRegistry();
-      await loadFeed();
+      scheduleNextPoll(true);
     });
   });
 
@@ -1616,8 +1666,7 @@ function wireEvents() {
       state.syncing = true;
       renderAll();
       await apiPost("/api/backfill", { days: 7 });
-      await loadGamesRegistry();
-      await loadFeed();
+      scheduleNextPoll(true);
     });
   });
 }
@@ -1632,5 +1681,5 @@ document.addEventListener("visibilitychange", () => {
 
 (async function init() {
   wireEvents();
-  await Promise.all([loadGamesRegistry(), loadFeed()]);
+  await loadFeed();
 })();
