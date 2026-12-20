@@ -108,8 +108,59 @@ function gameIconImg(name, titleId, sizeClass = "game-ico-xs") {
   return `<img class="game-ico ${sizeClass}" src="${gameIconUrl(name, titleId)}" alt="" loading="lazy" decoding="async" />`;
 }
 
-function renderCardArtwork(sortedGames) {
-  if (!sortedGames || !sortedGames.length) return "";
+const FALLBACK_ART_META = {
+  "Shader Chain": {
+    cls: "shader",
+    tag: "SHDR",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
+  },
+  "NSO Rewriter": {
+    cls: "nso",
+    tag: "NSO",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
+  },
+  "Graphics / Metal": {
+    cls: "gfx",
+    tag: "GFX",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  },
+  "Host / Horizon": {
+    cls: "hos",
+    tag: "HOS",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2.5"/><polyline points="7 9 10 11.5 7 14"/><line x1="12.5" y1="14" x2="17" y2="14"/><line x1="8" y1="21" x2="16" y2="21"/></svg>',
+  },
+  "Launcher / GUI": {
+    cls: "gui",
+    tag: "GUI",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="20"/></svg>',
+  },
+  "Build / Tools": {
+    cls: "tools",
+    tag: "TOOL",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+  },
+  Docs: {
+    cls: "docs",
+    tag: "DOCS",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
+  },
+  default: {
+    cls: "core",
+    tag: "CORE",
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="4"/><line x1="7.5" y1="6" x2="7.5" y2="18"/><line x1="16.5" y1="6" x2="16.5" y2="18"/><circle cx="5" cy="10" r="0.9" fill="currentColor" stroke="none"/><circle cx="19" cy="14" r="0.9" fill="currentColor" stroke="none"/></svg>',
+  },
+};
+
+function renderFallbackArtwork(commit) {
+  const cat = (commit && commit.category) || "";
+  const meta =
+    FALLBACK_ART_META[cat] ||
+    (commit && commit.shader_chain_changed ? FALLBACK_ART_META["Shader Chain"] : FALLBACK_ART_META.default);
+  return `<div class="card-art card-art-fallback card-art-fb-${meta.cls}" aria-hidden="true">${meta.svg}<span class="card-art-fb-tag">${meta.tag}</span></div>`;
+}
+
+function renderCardArtwork(sortedGames, commit) {
+  if (!sortedGames || !sortedGames.length) return renderFallbackArtwork(commit);
   const named = sortedGames.filter((g) => g.name && !g.name.startsWith("Title "));
   const pick = named.length ? named : sortedGames;
   if (pick.length >= 4) {
@@ -1553,7 +1604,7 @@ function renderNewsCard(c) {
       ${hiddenCount > 0 ? `<div class="extra-games-box hidden" id="extra-games-${esc(c.sha)}"></div>` : ""}
 
       <div class="card-main-row">
-        ${renderCardArtwork(sortedGames)}
+        ${renderCardArtwork(sortedGames, c)}
         <div class="card-text-col">
           <h3 class="card-title">${esc(c.headline)}</h3>
           ${renderClampedText(c.summary, "card-desc")}
