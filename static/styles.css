@@ -987,10 +987,20 @@ textarea {
   max-width: 1084px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(16px + env(safe-area-inset-top)) 52px 0;
+  padding: 0 52px;
   display: flex;
   flex-direction: column;
   overflow: visible;
+}
+
+.top-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-shrink: 0;
+  padding: calc(16px + env(safe-area-inset-top)) 12px 6px;
+  margin: 0 -12px;
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 86%, transparent 100%);
 }
 
 .header,
@@ -4839,8 +4849,11 @@ textarea {
 
 @media (max-width: 640px) {
   .page {
-    padding-left: 10px;
-    padding-right: 10px;
+    padding: 0 10px;
+  }
+  .top-chrome {
+    padding: calc(10px + env(safe-area-inset-top)) 6px 4px;
+    margin: 0 -6px;
   }
   #mainContent {
     padding: 2px 0 calc(24px + env(safe-area-inset-bottom)) 0;
