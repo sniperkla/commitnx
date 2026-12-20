@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
 </head>
 <body>
   <div class="page">
@@ -146,6 +146,10 @@
       </select>
 
       <button type="button" class="filter-toggle" id="unreadFilterBtn" aria-pressed="false">Unread</button>
+      <button type="button" class="filter-toggle filter-toggle-newgame" id="newGameFilterBtn" aria-pressed="false">
+        <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>New Game</span>
+      </button>
       <button type="button" class="filter-toggle" id="shaderFilterBtn" aria-pressed="false">Rebuilds Shaders</button>
 
       <button type="button" class="btn-link filter-reset hidden" id="resetFiltersBtn">
@@ -285,6 +289,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=15"></script>
+  <script src="/app.js?v=16"></script>
 </body>
 </html>

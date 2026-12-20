@@ -87,6 +87,7 @@ def init_db() -> None:
                     headline TEXT DEFAULT '',
                     summary TEXT DEFAULT '',
                     affected_games_json TEXT DEFAULT '[]',
+                    has_new_game INTEGER DEFAULT 0,
                     shader_chain_changed INTEGER DEFAULT 0,
                     is_global_impact INTEGER DEFAULT 0,
                     is_read INTEGER DEFAULT 0,
@@ -153,6 +154,11 @@ def init_db() -> None:
             if "role" not in cols:
                 conn.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user'")
                 conn.execute("UPDATE users SET role = 'admin' WHERE id = (SELECT MIN(id) FROM users)")
+
+            # Safe migration: add `has_new_game` column to legacy `commits` table if missing
+            commit_cols = {r["name"] for r in conn.execute("PRAGMA table_info(commits)").fetchall()}
+            if "has_new_game" not in commit_cols:
+                conn.execute("ALTER TABLE commits ADD COLUMN has_new_game INTEGER DEFAULT 0")
 
             defaults = {
                 "repo": "seedds/nxnative",
@@ -657,9 +663,9 @@ def upsert_commit(commit: dict) -> bool:
                 INSERT INTO commits (
                     sha, short_sha, author, author_avatar, date, subject, body,
                     html_url, files_json, details_fetched, category, headline,
-                    summary, affected_games_json, shader_chain_changed,
+                    summary, affected_games_json, has_new_game, shader_chain_changed,
                     is_global_impact, is_read, fetched_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 ON CONFLICT(sha) DO UPDATE SET
                     files_json = excluded.files_json,
                     details_fetched = excluded.details_fetched,
@@ -667,6 +673,7 @@ def upsert_commit(commit: dict) -> bool:
                     headline = excluded.headline,
                     summary = excluded.summary,
                     affected_games_json = excluded.affected_games_json,
+                    has_new_game = excluded.has_new_game,
                     shader_chain_changed = excluded.shader_chain_changed,
                     is_global_impact = excluded.is_global_impact
                 """,
@@ -685,6 +692,7 @@ def upsert_commit(commit: dict) -> bool:
                     commit.get("headline", commit["subject"]),
                     commit.get("summary", ""),
                     json.dumps(commit.get("affected_games", [])),
+                    1 if commit.get("has_new_game") else 0,
                     1 if commit.get("shader_chain_changed") else 0,
                     1 if commit.get("is_global_impact") else 0,
                     now,
@@ -703,6 +711,8 @@ def get_commits(
     game: str = "",
     search: str = "",
     shader_only: bool = False,
+    new_game_only: bool = False,
+    include_all_files: bool = False,
 ) -> list[dict]:
     read_shas = get_user_read_shas(user_id) if user_id else set()
     with _lock:
@@ -716,6 +726,8 @@ def get_commits(
                 params.append(category)
             if shader_only:
                 clauses.append("shader_chain_changed = 1")
+            if new_game_only:
+                clauses.append("has_new_game = 1")
             if game:
                 clauses.append("LOWER(affected_games_json) LIKE ?")
                 params.append(f"%{game.lower()}%")
@@ -739,8 +751,9 @@ def get_commits(
                 d = dict(r)
                 all_files = json.loads(d.pop("files_json") or "[]")
                 d["files_count"] = len(all_files)
-                d["files"] = all_files[:20]
+                d["files"] = all_files if include_all_files else all_files[:20]
                 d["affected_games"] = json.loads(d.pop("affected_games_json") or "[]")
+                d["has_new_game"] = bool(d.get("has_new_game"))
                 d["shader_chain_changed"] = bool(d["shader_chain_changed"])
                 d["is_global_impact"] = bool(d["is_global_impact"])
                 d["details_fetched"] = bool(d["details_fetched"])

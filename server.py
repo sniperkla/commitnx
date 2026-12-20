@@ -104,6 +104,7 @@ def background_poller() -> None:
 def build_digest(commits: list[dict], watchlist: list[dict]) -> dict:
     unread = [c for c in commits if not c["is_read"]]
     games_map: dict[str, dict] = {}
+    new_games_map: dict[str, dict] = {}
     shader_commits = 0
     global_commits = 0
     watchlist_hits: list[dict] = []
@@ -128,6 +129,12 @@ def build_digest(commits: list[dict], watchlist: list[dict]) -> dict:
                     "count": 0,
                 }
             games_map[key]["count"] += 1
+            if g.get("is_new") and key not in new_games_map:
+                new_games_map[key] = {
+                    "name": g["name"],
+                    "title_id": g.get("title_id", ""),
+                    "platform": g.get("platform", "Switch"),
+                }
 
         haystack = (
             c["subject"].lower()
@@ -141,11 +148,13 @@ def build_digest(commits: list[dict], watchlist: list[dict]) -> dict:
                 watchlist_hits.append({"game": label, "sha": c["short_sha"], "headline": c["headline"]})
 
     games_updated = sorted(games_map.values(), key=lambda x: (-x["count"], x["name"]))
+    new_games_added = sorted(new_games_map.values(), key=lambda x: x["name"])
     return {
         "unread_count": len(unread),
         "shader_chain_commits": shader_commits,
         "global_impact_commits": global_commits,
         "games_updated": games_updated,
+        "new_games_added": new_games_added,
         "watchlist_hits": watchlist_hits,
     }
 
@@ -724,6 +733,9 @@ class NewsHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     db.init_db()
+    if db.get_settings(decrypt_secrets=False).get("migrated_new_game_v1") != "1":
+        github_sync.reanalyze_all_commits()
+        db.update_settings({"migrated_new_game_v1": "1"})
 
     env_user = os.environ.get("ADMIN_USERNAME", "").strip()
     env_pass = os.environ.get("ADMIN_PASSWORD", "")

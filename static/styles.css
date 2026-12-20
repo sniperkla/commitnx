@@ -557,6 +557,9 @@ body {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 
@@ -569,6 +572,16 @@ body {
   background: var(--blue-soft);
   border-color: transparent;
   color: var(--blue);
+}
+
+.filter-toggle-newgame:hover {
+  border-color: var(--green);
+}
+
+.filter-toggle-newgame.active {
+  background: var(--green-soft);
+  border-color: transparent;
+  color: var(--green);
 }
 
 .filter-reset {
@@ -674,6 +687,7 @@ body {
 }
 
 .pill-new { background: var(--blue); color: #fff; }
+.pill-new-game { background: var(--green); color: #fff; }
 .pill-shader { background: var(--amber-soft); color: var(--amber); }
 .pill-cat { background: var(--card-soft); color: var(--text-2); border: 1px solid var(--border); }
 .pill-switch1 { background: var(--blue-soft); color: var(--blue); border: none; cursor: pointer; padding-left: 4px; }

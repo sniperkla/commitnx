@@ -3,6 +3,7 @@ const state = {
   search: "",
   selectedGame: "",
   unreadOnly: false,
+  newGameOnly: false,
   shaderOnly: false,
   platformFilter: "All", // All | Switch 2 | Switch
   categoryFilter: "All",
@@ -47,6 +48,7 @@ const ICO = {
   check: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
   x: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
   plus: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  newGame: '<svg class="ui-ico" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
   chevDown: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
   chevUp: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>',
   chevLeft: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
@@ -389,10 +391,16 @@ function renderHero() {
   $("statUnreadSub").textContent = d.unread_count ? "Click to view unread" : "All caught up";
 
   const gamesCount = (d.games_updated || []).length;
+  const newGamesCount = (d.new_games_added || []).length;
   $("statGames").textContent = String(gamesCount);
-  $("statGamesSub").textContent = gamesCount
-    ? d.games_updated.slice(0, 2).map((g) => g.name).join(", ")
-    : "No specific game profiles";
+  if (newGamesCount > 0) {
+    const preview = d.new_games_added.slice(0, 2).map((g) => g.name).join(", ");
+    $("statGamesSub").textContent = `${newGamesCount} new game${newGamesCount === 1 ? "" : "s"} added · ${preview}`;
+  } else {
+    $("statGamesSub").textContent = gamesCount
+      ? d.games_updated.slice(0, 2).map((g) => g.name).join(", ")
+      : "No specific game profiles";
+  }
 
   const shaderCard = $("statShaderCard");
   shaderCard.classList.remove("is-amber", "is-green");
@@ -596,6 +604,7 @@ function hasActiveFilters() {
       state.categoryFilter !== "All" ||
       state.dateFilter !== "all" ||
       state.unreadOnly ||
+      state.newGameOnly ||
       state.shaderOnly ||
       state.selectedGame
   );
@@ -609,6 +618,8 @@ function syncFilterControls() {
   $("dateFilter").value = state.dateFilter;
   $("unreadFilterBtn").classList.toggle("active", state.unreadOnly);
   $("unreadFilterBtn").setAttribute("aria-pressed", String(state.unreadOnly));
+  $("newGameFilterBtn").classList.toggle("active", state.newGameOnly);
+  $("newGameFilterBtn").setAttribute("aria-pressed", String(state.newGameOnly));
   $("shaderFilterBtn").classList.toggle("active", state.shaderOnly);
   $("shaderFilterBtn").setAttribute("aria-pressed", String(state.shaderOnly));
   $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
@@ -627,6 +638,7 @@ function renderFilterStrip() {
 
 function commitMatchesBarFilters(c) {
   if (state.unreadOnly && c.is_read) return false;
+  if (state.newGameOnly && !c.has_new_game) return false;
   if (state.shaderOnly && !c.shader_chain_changed) return false;
   if (state.categoryFilter !== "All" && c.category !== state.categoryFilter) return false;
   if (!matchesDateFilter(c.date)) return false;
@@ -825,6 +837,9 @@ function renderClampedText(text, className = "") {
 function renderGameUpdateRow(c) {
   const otherCount = Math.max(0, (c.affected_games || []).length - 1);
   const cleanTitle = c.subject || c.headline.split(" — ").slice(-1)[0];
+  const newGameBadge = c.has_new_game
+    ? ` <span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>`
+    : "";
   const sharedBadge =
     otherCount > 0
       ? ` <span class="pill pill-cat">+${otherCount} other game${otherCount === 1 ? "" : "s"}</span>`
@@ -832,7 +847,7 @@ function renderGameUpdateRow(c) {
   return `
     <li class="game-update-item">
       <div>
-        <strong>${esc(cleanTitle)}${sharedBadge}</strong>
+        <strong>${esc(cleanTitle)}${newGameBadge}${sharedBadge}</strong>
         ${renderClampedText(c.summary)}
       </div>
       <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
@@ -871,6 +886,7 @@ function renderGameGroupCard(grp) {
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
           <h3>${esc(grp.name)}</h3>
           <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
+          ${grp.isNewGame ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
           ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
           <span class="pill pill-cat">${totalUpdates} recent</span>
         </div>
@@ -906,16 +922,18 @@ function renderByGameView(container) {
   const q = state.search.trim().toLowerCase();
   const sg = state.selectedGame.trim().toLowerCase();
   const hasCommitOnlyFilter = Boolean(
-    state.unreadOnly || state.shaderOnly || state.categoryFilter !== "All" || state.dateFilter !== "all"
+    state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All" || state.dateFilter !== "all"
   );
   const byGame = new Map();
 
   for (const c of state.commits) {
     if (state.unreadOnly && c.is_read) continue;
+    if (state.newGameOnly && !c.has_new_game) continue;
     if (state.shaderOnly && !c.shader_chain_changed) continue;
     if (state.categoryFilter !== "All" && c.category !== state.categoryFilter) continue;
     if (!matchesDateFilter(c.date)) continue;
     for (const g of c.affected_games || []) {
+      if (state.newGameOnly && !g.is_new) continue;
       const plat = g.platform || "Switch";
       if (state.platformFilter !== "All" && plat !== state.platformFilter) continue;
       const key = (g.title_id || g.name).toUpperCase();
@@ -927,9 +945,11 @@ function renderByGameView(container) {
           commits: [],
           seenShas: new Set(),
           hasUnread: false,
+          isNewGame: false,
         });
       }
       const entry = byGame.get(key);
+      if (g.is_new) entry.isNewGame = true;
       if (!entry.seenShas.has(c.sha)) {
         entry.seenShas.add(c.sha);
         entry.commits.push(c);
@@ -1113,6 +1133,7 @@ function renderNewsCard(c) {
       <div class="card-top">
         <div class="pill-row">
           ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
+          ${c.has_new_game ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
           ${gamePills || (c.is_global_impact ? `<span class="pill pill-global">All Games (Engine)</span>` : "")}
           ${moreGamesBtn}
           ${c.shader_chain_changed ? `<span class="pill pill-shader">Rebuilds Shaders</span>` : ""}
@@ -1426,6 +1447,12 @@ function wireEvents() {
     renderAll();
   });
 
+  $("newGameFilterBtn").addEventListener("click", () => {
+    state.newGameOnly = !state.newGameOnly;
+    state.page = 1;
+    renderAll();
+  });
+
   $("shaderFilterBtn").addEventListener("click", () => {
     state.shaderOnly = !state.shaderOnly;
     state.page = 1;
@@ -1437,6 +1464,7 @@ function wireEvents() {
     state.categoryFilter = "All";
     state.dateFilter = "all";
     state.unreadOnly = false;
+    state.newGameOnly = false;
     state.shaderOnly = false;
     state.selectedGame = "";
     state.page = 1;

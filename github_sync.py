@@ -171,7 +171,7 @@ def _send_macos_notification(title: str, subtitle: str, body: str) -> None:
 def reanalyze_all_commits() -> int:
     """Re-run analyzer on all cached commits using the latest game registry."""
     games = db.get_all_games()
-    commits = db.get_commits(limit=500)
+    commits = db.get_commits(limit=500, include_all_files=True)
     for c in commits:
         enriched = analyzer.analyze_commit(c, games)
         db.upsert_commit(enriched)

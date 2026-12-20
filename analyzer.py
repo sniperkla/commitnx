@@ -5,6 +5,7 @@ import re
 # Regex matching Switch 1 (0100...) and Switch 2 (0400...) 16-hex Title IDs
 TITLE_ID_RE = re.compile(r"\b(0[14]00[0-9A-Fa-f]{12})\b")
 GAME_PATH_RE = re.compile(r"(?:^|/)dm/games/(0[14]00[0-9A-Fa-f]{12})(?:/|$)")
+GAME_TSV_PATH_RE = re.compile(r"(?:^|/)dm/games/(0[14]00[0-9A-Fa-f]{12})/game\.tsv$", re.I)
 
 # Common short names / aliases used in nxnative commit messages -> canonical display name
 GAME_ALIASES: list[tuple[re.Pattern, str]] = [
@@ -198,7 +199,8 @@ def _describe_game_files(game_files: list[str]) -> str:
 def analyze_commit(commit_raw: dict, games_registry: dict[str, dict]) -> dict:
     """
     Enrich a commit dictionary with:
-    - affected_games: list of {"name": ..., "title_id": ..., "platform": ..., "source": "files"|"message"}
+    - affected_games: list of {"name": ..., "title_id": ..., "platform": ..., "source": "files"|"message", "is_new": bool}
+    - has_new_game: bool (True when a brand-new dm/games/<tid>/game.tsv is added)
     - shader_chain_changed: bool
     - is_global_impact: bool
     - category: str
@@ -212,10 +214,15 @@ def analyze_commit(commit_raw: dict, games_registry: dict[str, dict]) -> dict:
 
     found_by_key: dict[str, dict] = {}
     game_file_map: dict[str, list[str]] = {}
+    added_game_tids: set[str] = set()
 
     # 1. Exact Title IDs from modified file paths (highest confidence)
     for f in files:
         fname = f.get("filename", "")
+        if (f.get("status") or "").lower() == "added":
+            m_tsv = GAME_TSV_PATH_RE.search(fname)
+            if m_tsv:
+                added_game_tids.add(m_tsv.group(1).upper())
         m = GAME_PATH_RE.search(fname)
         if m:
             tid = m.group(1).upper()
@@ -283,7 +290,11 @@ def analyze_commit(commit_raw: dict, games_registry: dict[str, dict]) -> dict:
                 }
                 existing_names_lower.add(canonical.lower())
 
-    affected_games = list(found_by_key.values())
+    affected_games = []
+    for g in found_by_key.values():
+        g["is_new"] = bool(g.get("title_id") and g["title_id"] in added_game_tids)
+        affected_games.append(g)
+    has_new_game = bool(added_game_tids)
 
     # 5. Detect shader chain changes
     shader_chain_changed = bool(SHADER_CHAIN_SUBJECT_RE.search(subject))
@@ -322,7 +333,15 @@ def analyze_commit(commit_raw: dict, games_registry: dict[str, dict]) -> dict:
         headline = clean_subj
 
     summary_parts = []
-    if affected_games and game_file_map:
+    if has_new_game:
+        new_names = [g["name"] for g in affected_games if g.get("is_new")]
+        if len(new_names) == 1:
+            summary_parts.append(f"Adds new game profile for {new_names[0]}.")
+        elif len(new_names) <= 3:
+            summary_parts.append(f"Adds new game profiles for {', '.join(new_names)}.")
+        else:
+            summary_parts.append(f"Adds {len(new_names)} new game profiles.")
+    elif affected_games and game_file_map:
         all_gfiles = [fn for flist in game_file_map.values() for fn in flist]
         what = _describe_game_files(all_gfiles)
         if len(affected_games) == 1:
@@ -361,6 +380,7 @@ def analyze_commit(commit_raw: dict, games_registry: dict[str, dict]) -> dict:
 
     enriched = dict(commit_raw)
     enriched["affected_games"] = affected_games
+    enriched["has_new_game"] = has_new_game
     enriched["shader_chain_changed"] = shader_chain_changed
     enriched["is_global_impact"] = is_global_impact
     enriched["category"] = category

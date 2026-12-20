@@ -68,6 +68,7 @@ def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo
     ]
 
     watchlist_hits: list[str] = []
+    new_games_added: list[str] = []
     updated_games: list[str] = []
     shader_changed = False
 
@@ -76,6 +77,8 @@ def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo
             shader_changed = True
         for g in c.get("affected_games", []):
             tag = f"{g['name']} (Switch 2)" if g.get("platform") == "Switch 2" else g["name"]
+            if g.get("is_new") and tag not in new_games_added:
+                new_games_added.append(tag)
             if tag not in updated_games:
                 updated_games.append(tag)
 
@@ -96,6 +99,9 @@ def build_commit_alert_html(new_commits: list[dict], watchlist: list[dict], repo
     lines = [
         f"🎮 <b>NXNative News</b> — <b>{n}</b> new commit{'s' if n != 1 else ''} ({html.escape(repo)})"
     ]
+
+    if new_games_added:
+        lines.append(f"🆕 <b>New Game Added:</b> {html.escape(', '.join(new_games_added[:6]))}")
 
     if watchlist_hits:
         lines.append(f"⭐ <b>My Games Updated:</b> {html.escape(', '.join(watchlist_hits[:6]))}")
