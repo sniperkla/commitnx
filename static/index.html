@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=22" />
 </head>
 <body>
   <div class="page">
@@ -43,88 +43,74 @@
       </div>
     </header>
 
-    <!-- Instant 3-Second Answer Hero -->
-    <section class="hero" id="heroSection">
-      <div class="hero-cards">
-        <div class="hero-stat" id="statUnreadCard">
-          <span class="stat-label">New Commits</span>
-          <strong class="stat-value" id="statUnread"><span class="skel skel-stat"></span></strong>
-          <span class="stat-sub" id="statUnreadSub">Loading…</span>
-        </div>
+    <div class="watchlist-alert hidden" id="watchlistAlertBar"></div>
 
-        <div class="hero-stat" id="statGamesCard">
-          <span class="stat-label">Games Updated</span>
-          <strong class="stat-value" id="statGames"><span class="skel skel-stat"></span></strong>
-          <span class="stat-sub" id="statGamesSub">Loading…</span>
-        </div>
+    <!-- Unified Navigation, Search & Filter Panel -->
+    <section class="control-panel" aria-label="Navigation and filters">
+      <div class="control-tabs-row">
+        <nav class="tabs" id="mainTabs" role="tablist">
+          <button class="tab active" data-tab="all">All News</button>
+          <button class="tab" data-tab="games">By Game</button>
+          <button class="tab" data-tab="watchlist">
+            My Games <span class="tab-count hidden" id="watchlistTabCount">0</span>
+          </button>
+          <button class="tab" data-tab="shader">Shader &amp; Core</button>
+        </nav>
 
-        <div class="hero-stat" id="statShaderCard">
-          <span class="stat-label">Shader Rebuild?</span>
-          <strong class="stat-value" id="statShader"><span class="skel skel-stat"></span></strong>
-          <span class="stat-sub" id="statShaderSub">Checking…</span>
+        <div class="search-wrap">
+          <svg class="ui-ico search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="searchInput" placeholder="Search games or fixes…" />
         </div>
       </div>
 
-      <div class="hero-alert hidden" id="watchlistAlertBar"></div>
-    </section>
+      <div class="control-tools-row" id="filterBar">
+        <div class="filter-group" id="platformFilterPills" role="group" aria-label="Platform filter">
+          <button type="button" class="filter-pill active" data-plat-filter="All">All</button>
+          <button type="button" class="filter-pill" data-plat-filter="Switch 2">Switch 2</button>
+          <button type="button" class="filter-pill" data-plat-filter="Switch">Switch 1</button>
+        </div>
 
+        <select class="filter-select" id="dateFilter" aria-label="Filter by date">
+          <option value="today" selected>Today</option>
+          <option value="24h">Last 24h</option>
+          <option value="7d">Last 7d</option>
+          <option value="all">All Time</option>
+        </select>
 
-    <!-- Clean 4-Tab Navigation + Search -->
-    <div class="nav-row">
-      <nav class="tabs" id="mainTabs" role="tablist">
-        <button class="tab active" data-tab="all">All News</button>
-        <button class="tab" data-tab="games">By Game</button>
-        <button class="tab" data-tab="watchlist">
-          My Games <span class="tab-count hidden" id="watchlistTabCount">0</span>
+        <button type="button" class="filter-drawer-btn" id="moreFiltersBtn" aria-expanded="false" aria-controls="moreFiltersDrawer">
+          <svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+          <span>Filters</span>
+          <span class="filter-count-badge hidden" id="activeFilterBadge">0</span>
         </button>
-        <button class="tab" data-tab="shader">Shader &amp; Core</button>
-      </nav>
 
-      <div class="search-box">
-        <input type="search" id="searchInput" placeholder="Search games or fixes…" />
-      </div>
-    </div>
-
-    <!-- Compact Filter Bar -->
-    <div class="filter-bar" id="filterBar">
-      <div class="filter-group" id="platformFilterPills" role="group" aria-label="Platform filter">
-        <button type="button" class="filter-pill active" data-plat-filter="All">All</button>
-        <button type="button" class="filter-pill" data-plat-filter="Switch 2">Switch 2</button>
-        <button type="button" class="filter-pill" data-plat-filter="Switch">Switch 1</button>
+        <button type="button" class="btn-link filter-reset hidden" id="resetFiltersBtn">
+          <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span>Reset</span>
+        </button>
       </div>
 
-      <select class="filter-select" id="categoryFilter" aria-label="Filter by category">
-        <option value="All">All Categories</option>
-        <option value="Game Profile">Game Profile</option>
-        <option value="Shader Chain">Shader Chain</option>
-        <option value="Graphics / Metal">Graphics / Metal</option>
-        <option value="Host / Horizon">Host / Horizon</option>
-        <option value="NSO Rewriter">NSO Rewriter</option>
-        <option value="Launcher / GUI">Launcher / GUI</option>
-        <option value="Build / Tools">Build / Tools</option>
-        <option value="Docs">Docs</option>
-        <option value="Core / Engine">Core / Engine</option>
-      </select>
+      <div class="filter-drawer hidden" id="moreFiltersDrawer">
+        <select class="filter-select" id="categoryFilter" aria-label="Filter by category">
+          <option value="All">All Categories</option>
+          <option value="Game Profile">Game Profile</option>
+          <option value="Shader Chain">Shader Chain</option>
+          <option value="Graphics / Metal">Graphics / Metal</option>
+          <option value="Host / Horizon">Host / Horizon</option>
+          <option value="NSO Rewriter">NSO Rewriter</option>
+          <option value="Launcher / GUI">Launcher / GUI</option>
+          <option value="Build / Tools">Build / Tools</option>
+          <option value="Docs">Docs</option>
+          <option value="Core / Engine">Core / Engine</option>
+        </select>
 
-      <select class="filter-select" id="dateFilter" aria-label="Filter by date">
-        <option value="today" selected>Today</option>
-        <option value="24h">Last 24h</option>
-        <option value="7d">Last 7d</option>
-        <option value="all">All Time</option>
-      </select>
-
-      <button type="button" class="filter-toggle" id="unreadFilterBtn" aria-pressed="false">Unread</button>
-      <button type="button" class="filter-toggle filter-toggle-newgame" id="newGameFilterBtn" aria-pressed="false">
-        <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-        <span>New Game</span>
-      </button>
-      <button type="button" class="filter-toggle" id="shaderFilterBtn" aria-pressed="false">Rebuilds Shaders</button>
-
-      <button type="button" class="btn-link filter-reset hidden" id="resetFiltersBtn">
-        <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        <span>Reset</span>
-      </button>
-    </div>
+        <button type="button" class="filter-toggle" id="unreadFilterBtn" aria-pressed="false">Unread</button>
+        <button type="button" class="filter-toggle filter-toggle-newgame" id="newGameFilterBtn" aria-pressed="false">
+          <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>New Game</span>
+        </button>
+        <button type="button" class="filter-toggle" id="shaderFilterBtn" aria-pressed="false">Rebuilds Shaders</button>
+      </div>
+    </section>
 
     <div class="filter-strip hidden" id="filterStrip">
       <span id="filterStripText"></span>
@@ -337,6 +323,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=25"></script>
+  <script src="/app.js?v=26"></script>
 </body>
 </html>

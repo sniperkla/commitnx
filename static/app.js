@@ -423,46 +423,14 @@ function renderAll() {
 }
 
 function renderHero() {
-  const d = state.digest || {
-    unread_count: 0,
-    games_updated: [],
-    shader_chain_commits: 0,
-    watchlist_hits: [],
-  };
-
-  $("statUnread").textContent = String(d.unread_count || 0);
-  $("statUnreadSub").textContent = d.unread_count ? "Click to view unread" : "All caught up";
-
-  const gamesCount = (d.games_updated || []).length;
-  const newGamesCount = (d.new_games_added || []).length;
-  $("statGames").textContent = String(gamesCount);
-  if (newGamesCount > 0) {
-    const preview = d.new_games_added.slice(0, 2).map((g) => g.name).join(", ");
-    $("statGamesSub").textContent = `${newGamesCount} new game${newGamesCount === 1 ? "" : "s"} added · ${preview}`;
-  } else {
-    $("statGamesSub").textContent = gamesCount
-      ? d.games_updated.slice(0, 2).map((g) => g.name).join(", ")
-      : "No specific game profiles";
-  }
-
-  const shaderCard = $("statShaderCard");
-  shaderCard.classList.remove("is-amber", "is-green");
-  if (d.shader_chain_commits > 0) {
-    shaderCard.classList.add("is-amber");
-    $("statShader").textContent = "Yes";
-    $("statShaderSub").textContent = `${d.shader_chain_commits} shader chain change${d.shader_chain_commits === 1 ? "" : "s"}`;
-  } else {
-    shaderCard.classList.add("is-green");
-    $("statShader").textContent = "No";
-    $("statShaderSub").textContent = "No shader re-translation";
-  }
-
+  const d = state.digest || { watchlist_hits: [] };
   const alertEl = $("watchlistAlertBar");
+  if (!alertEl) return;
   if (d.watchlist_hits && d.watchlist_hits.length > 0) {
     const names = [...new Set(d.watchlist_hits.map((h) => h.game))];
     alertEl.innerHTML = `
-      <span>New update for your tracked game${names.length === 1 ? "" : "s"}: <strong>${esc(names.join(", "))}</strong></span>
-      <button class="btn-link" id="jumpWatchlistBtn"><span>View</span>${ICO.chevRight}</button>
+      <span class="watchlist-alert-text">New update for your tracked game${names.length === 1 ? "" : "s"}: <strong>${esc(names.join(", "))}</strong></span>
+      <button class="btn-link watchlist-alert-btn" id="jumpWatchlistBtn"><span>View</span>${ICO.chevRight}</button>
     `;
     alertEl.classList.remove("hidden");
     $("jumpWatchlistBtn").addEventListener("click", () => switchTab("watchlist"));
@@ -660,6 +628,15 @@ function hasActiveFilters() {
   );
 }
 
+function countSecondaryFilters() {
+  let n = 0;
+  if (state.categoryFilter !== "All") n += 1;
+  if (state.unreadOnly) n += 1;
+  if (state.newGameOnly) n += 1;
+  if (state.shaderOnly) n += 1;
+  return n;
+}
+
 function syncFilterControls() {
   $("platformFilterPills").querySelectorAll("[data-plat-filter]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.platFilter === state.platformFilter);
@@ -672,6 +649,14 @@ function syncFilterControls() {
   $("newGameFilterBtn").setAttribute("aria-pressed", String(state.newGameOnly));
   $("shaderFilterBtn").classList.toggle("active", state.shaderOnly);
   $("shaderFilterBtn").setAttribute("aria-pressed", String(state.shaderOnly));
+  const secCount = countSecondaryFilters();
+  const moreBtn = $("moreFiltersBtn");
+  const badge = $("activeFilterBadge");
+  if (moreBtn && badge) {
+    moreBtn.classList.toggle("has-active", secCount > 0);
+    badge.textContent = String(secCount);
+    badge.classList.toggle("hidden", secCount === 0);
+  }
   $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
 }
 
@@ -1846,19 +1831,11 @@ function wireEvents() {
     });
   });
 
-  $("statUnreadCard").addEventListener("click", () => {
-    state.unreadOnly = !state.unreadOnly;
-    switchTab("all");
-  });
-
-  $("statGamesCard").addEventListener("click", () => {
-    state.unreadOnly = false;
-    switchTab("games");
-  });
-
-  $("statShaderCard").addEventListener("click", () => {
-    state.unreadOnly = false;
-    switchTab("shader");
+  $("moreFiltersBtn").addEventListener("click", () => {
+    const drawer = $("moreFiltersDrawer");
+    const isOpen = !drawer.classList.toggle("hidden");
+    $("moreFiltersBtn").setAttribute("aria-expanded", String(isOpen));
+    $("moreFiltersBtn").classList.toggle("is-open", isOpen);
   });
 
   $("mainTabs").querySelectorAll(".tab").forEach((tab) => {
