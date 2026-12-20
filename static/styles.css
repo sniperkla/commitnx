@@ -1441,3 +1441,46 @@ body {
   font-size: 11px;
   color: var(--text-2);
 }
+
+.ai-status-slot {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ai-status-slot:empty {
+  display: none;
+}
+
+.pill-status {
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+}
+
+.pill-status-playable {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.pill-status-ingame {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.pill-status-bootable {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.pill-status-unplayable {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.pill-status-unknown {
+  background: var(--card-soft);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}

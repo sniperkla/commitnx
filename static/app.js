@@ -77,6 +77,11 @@ const ICO = {
   ext: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
   spark: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>',
   refresh: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  statusPlayable: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11.2 14.2 15.5 9.8"/></svg>',
+  statusIngame: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="10 8.5 16 12 10 15.5" fill="currentColor" stroke="none"/></svg>',
+  statusBootable: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>',
+  statusUnplayable: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+  statusUnknown: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>',
 };
 
 function esc(str) {
@@ -1065,6 +1070,22 @@ async function getTargetDeviceInfo() {
   return custom ? { ...detected, custom_label: custom } : detected;
 }
 
+const AI_STATUS_META = {
+  playable: { cls: "pill-status-playable", icon: () => ICO.statusPlayable, label: "Playable" },
+  ingame: { cls: "pill-status-ingame", icon: () => ICO.statusIngame, label: "In-Game" },
+  bootable: { cls: "pill-status-bootable", icon: () => ICO.statusBootable, label: "Bootable" },
+  unplayable: { cls: "pill-status-unplayable", icon: () => ICO.statusUnplayable, label: "Not Playable" },
+  unknown: { cls: "pill-status-unknown", icon: () => ICO.statusUnknown, label: "Unknown" },
+};
+
+function renderAiStatusBadge(res) {
+  if (!res || !res.status) return "";
+  const code = String(res.status).toLowerCase();
+  const meta = AI_STATUS_META[code] || AI_STATUS_META.unknown;
+  const label = res.status_label || meta.label;
+  return `<span class="pill pill-status ${meta.cls}" title="AI-assessed playability status">${meta.icon()}<span>${esc(label)}</span></span>`;
+}
+
 function renderAiBoxInner(tid, res) {
   const filesList = (res.files_analyzed || []).length
     ? `<div class="game-ai-files">Analyzed: ${esc(res.files_analyzed.join(", "))}</div>`
@@ -1072,9 +1093,10 @@ function renderAiBoxInner(tid, res) {
   const devPill = res.device_label
     ? `<span class="pill pill-cat" title="Tailored for your device">${esc(res.device_label)}</span>`
     : "";
+  const statusBadge = renderAiStatusBadge(res);
   return `
     <div class="game-ai-header">
-      <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
+      <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span>${statusBadge}</span>
       <div class="game-ai-meta">
         ${devPill}
         <span class="pill pill-cat">${esc(res.model || state.ai.model || "AI")}</span>
@@ -1129,6 +1151,9 @@ async function runGameAiSummary(tid, box, force = false) {
     }
     gameAiCache.set(up, res);
     box.innerHTML = renderAiBoxInner(up, res);
+    document.querySelectorAll(`[data-ai-status-slot="${up}"]`).forEach((slot) => {
+      slot.innerHTML = renderAiStatusBadge(res);
+    });
   } catch (err) {
     box.innerHTML = `
       <div class="game-ai-header">
@@ -1206,10 +1231,11 @@ function renderGameGroupCard(grp) {
   const extra = grp.commits.slice(GAME_CARD_VISIBLE_UPDATES, 25);
   const extraCount = extra.length;
   const hasTid = /^[0-9A-Fa-f]{16}$/.test(grp.title_id || "");
+  const tidUp = hasTid ? grp.title_id.toUpperCase() : "";
   const repoSlug = (state.settings.repo || "seedds/nxnative").replace(/^\/+|\/+$/g, "");
   const branchName = encodeURIComponent(state.settings.branch || "main");
   const gameRepoUrl = hasTid
-    ? `https://github.com/${repoSlug}/tree/${branchName}/dm/games/${grp.title_id.toUpperCase()}`
+    ? `https://github.com/${repoSlug}/tree/${branchName}/dm/games/${tidUp}`
     : "";
 
   const bodyHtml = totalUpdates
@@ -1235,6 +1261,7 @@ function renderGameGroupCard(grp) {
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
           <h3>${esc(grp.name)}</h3>
           <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
+          ${hasTid ? `<span class="ai-status-slot" data-ai-status-slot="${esc(tidUp)}">${renderAiStatusBadge(gameAiCache.get(tidUp))}</span>` : ""}
           ${grp.isNewGame ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
           ${grp.hasUnread ? `<span class="pill pill-new">NEW</span>` : ""}
           <span class="pill pill-cat">${totalUpdates} recent</span>
