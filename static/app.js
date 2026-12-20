@@ -773,6 +773,7 @@ function syncFilterControls() {
   });
   $("categoryFilter").value = state.categoryFilter;
   $("dateFilter").value = state.dateFilter;
+  syncCustomSelects();
   $("unreadFilterBtn").classList.toggle("active", state.unreadOnly);
   $("unreadFilterBtn").setAttribute("aria-pressed", String(state.unreadOnly));
   $("newGameFilterBtn").classList.toggle("active", state.newGameOnly);
@@ -1048,6 +1049,7 @@ function renderPaginatedList(container, mode, items) {
   syncTopPager(state.page, totalPages, total, startIdx, endIdx, noun);
   container.innerHTML =
     itemsHtml + renderPaginationBar(state.page, totalPages, total, startIdx, endIdx, noun);
+  initCustomSelects(container);
   syncReadMoreButtons(container);
 }
 
@@ -1392,6 +1394,7 @@ function openSettingsModal(focusSection = "") {
   const tgMode = TG_MODE_HINTS[tg.mode] ? tg.mode : "priority";
   $("setTgMode").value = tgMode;
   updateTgModeHint(tgMode);
+  syncCustomSelects($("settingsModal"));
   $("setTgToken").value = "";
   $("setTgToken").placeholder = tg.has_token
     ? "Saved (encrypted) — leave blank to keep"
@@ -2996,9 +2999,224 @@ function initChristmasVibe() {
   }, { passive: true });
 }
 
+const _customSelectState = {
+  popover: null,
+  activeSel: null,
+  activeTrigger: null,
+  activeWrap: null,
+  focusedIdx: -1,
+  wiredGlobal: false,
+};
+
+const DATE_FILTER_ICO = '<svg class="ui-ico nx-select-lead-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+
+function _ensureSelectPopover() {
+  if (_customSelectState.popover) return _customSelectState.popover;
+  const pop = document.createElement("div");
+  pop.id = "nxSelectPopover";
+  pop.className = "nx-select-popover hidden";
+  pop.setAttribute("role", "listbox");
+  pop.tabIndex = -1;
+  document.body.appendChild(pop);
+  _customSelectState.popover = pop;
+
+  pop.addEventListener("click", (e) => {
+    const optBtn = e.target.closest("[data-opt-idx]");
+    if (!optBtn || !_customSelectState.activeSel) return;
+    _chooseCustomSelectIndex(Number(optBtn.dataset.optIdx));
+  });
+
+  if (!_customSelectState.wiredGlobal) {
+    _customSelectState.wiredGlobal = true;
+    document.addEventListener("pointerdown", (e) => {
+      if (!_customSelectState.activeSel) return;
+      if (pop.contains(e.target)) return;
+      if (_customSelectState.activeTrigger && _customSelectState.activeTrigger.contains(e.target)) return;
+      closeCustomSelect(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!_customSelectState.activeSel) return;
+      const opts = _customSelectState.activeSel.options;
+      const len = opts.length;
+      if (!len) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeCustomSelect(true);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        _setPopoverFocus((_customSelectState.focusedIdx + 1) % len);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        _setPopoverFocus((_customSelectState.focusedIdx - 1 + len) % len);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        _setPopoverFocus(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        _setPopoverFocus(len - 1);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (_customSelectState.focusedIdx >= 0) {
+          _chooseCustomSelectIndex(_customSelectState.focusedIdx);
+        }
+      } else if (e.key === "Tab") {
+        closeCustomSelect(false);
+      }
+    });
+    window.addEventListener("resize", () => closeCustomSelect(false), { passive: true });
+    const main = $("mainContent");
+    if (main) main.addEventListener("scroll", () => closeCustomSelect(false), { passive: true });
+  }
+  return pop;
+}
+
+function _setPopoverFocus(idx) {
+  const pop = _customSelectState.popover;
+  if (!pop) return;
+  _customSelectState.focusedIdx = idx;
+  pop.querySelectorAll(".nx-select-opt").forEach((el, i) => {
+    const isFocused = i === idx;
+    el.classList.toggle("is-focused", isFocused);
+    if (isFocused) el.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function _chooseCustomSelectIndex(idx) {
+  const sel = _customSelectState.activeSel;
+  if (!sel || idx < 0 || idx >= sel.options.length) return;
+  const changed = sel.selectedIndex !== idx;
+  sel.selectedIndex = idx;
+  syncCustomSelect(sel);
+  closeCustomSelect(true);
+  if (changed) {
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+}
+
+function closeCustomSelect(restoreFocus = false) {
+  const { popover, activeTrigger, activeWrap } = _customSelectState;
+  if (popover) {
+    popover.classList.add("hidden");
+    popover.classList.remove("is-open", "is-up");
+  }
+  if (activeTrigger) {
+    activeTrigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) activeTrigger.focus();
+  }
+  if (activeWrap) activeWrap.classList.remove("is-open");
+  _customSelectState.activeSel = null;
+  _customSelectState.activeTrigger = null;
+  _customSelectState.activeWrap = null;
+  _customSelectState.focusedIdx = -1;
+}
+
+function openCustomSelect(sel, trigger, wrap) {
+  if (_customSelectState.activeSel === sel) {
+    closeCustomSelect(false);
+    return;
+  }
+  closeCustomSelect(false);
+  const pop = _ensureSelectPopover();
+  const opts = Array.from(sel.options);
+  const curIdx = Math.max(0, sel.selectedIndex);
+
+  pop.innerHTML = opts
+    .map((o, i) => {
+      const selected = i === curIdx;
+      return `<button type="button" class="nx-select-opt${selected ? " is-selected" : ""}" role="option" aria-selected="${selected}" data-opt-idx="${i}"><span class="nx-select-opt-text">${esc(o.textContent)}</span><span class="nx-select-opt-check" aria-hidden="true">${selected ? ICO.check : ""}</span></button>`;
+    })
+    .join("");
+
+  pop.classList.remove("hidden", "is-open", "is-up");
+  const rect = trigger.getBoundingClientRect();
+  const minW = Math.max(rect.width, 152);
+  pop.style.minWidth = `${Math.round(minW)}px`;
+  pop.style.maxWidth = `${Math.min(340, window.innerWidth - 16)}px`;
+
+  const popRect = pop.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom - 10;
+  const spaceAbove = rect.top - 10;
+  const openUp = spaceBelow < popRect.height && spaceAbove > spaceBelow;
+  const top = openUp ? Math.max(8, rect.top - popRect.height - 6) : Math.min(window.innerHeight - popRect.height - 8, rect.bottom + 6);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - popRect.width - 8));
+
+  pop.style.top = `${Math.round(top)}px`;
+  pop.style.left = `${Math.round(left)}px`;
+  pop.classList.toggle("is-up", openUp);
+
+  _customSelectState.activeSel = sel;
+  _customSelectState.activeTrigger = trigger;
+  _customSelectState.activeWrap = wrap;
+  trigger.setAttribute("aria-expanded", "true");
+  wrap.classList.add("is-open");
+  _setPopoverFocus(curIdx);
+  requestAnimationFrame(() => pop.classList.add("is-open"));
+}
+
+function syncCustomSelect(sel) {
+  if (!sel || !sel._nxLabelEl) return;
+  const opt = sel.options[sel.selectedIndex];
+  sel._nxLabelEl.textContent = opt ? opt.textContent : "";
+}
+
+function syncCustomSelects(root = document) {
+  if (!root) return;
+  root.querySelectorAll("select[data-nx-enhanced='1']").forEach(syncCustomSelect);
+}
+
+function enhanceSelect(sel) {
+  if (!sel || sel.dataset.nxEnhanced === "1") return;
+  sel.dataset.nxEnhanced = "1";
+  const isField = Boolean(sel.closest(".field"));
+  const isDrawer = Boolean(sel.closest(".filter-drawer"));
+  const wrap = document.createElement("div");
+  wrap.className = `nx-select ${isField ? "nx-select-field" : "nx-select-compact"}${isDrawer ? " nx-select-drawer" : ""}`;
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "nx-select-trigger";
+  trigger.setAttribute("role", "combobox");
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-expanded", "false");
+  const ariaLabel = sel.getAttribute("aria-label");
+  if (ariaLabel) trigger.setAttribute("aria-label", ariaLabel);
+
+  const leadHtml = sel.id === "dateFilter" ? DATE_FILTER_ICO : "";
+  trigger.innerHTML = `${leadHtml}<span class="nx-select-label"></span><span class="nx-select-chev" aria-hidden="true">${ICO.chevDown}</span>`;
+  sel._nxLabelEl = trigger.querySelector(".nx-select-label");
+
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  wrap.appendChild(trigger);
+  sel.classList.add("nx-select-native");
+  sel.tabIndex = -1;
+  sel.setAttribute("aria-hidden", "true");
+
+  syncCustomSelect(sel);
+
+  trigger.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openCustomSelect(sel, trigger, wrap);
+  });
+  trigger.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openCustomSelect(sel, trigger, wrap);
+    }
+  });
+  sel.addEventListener("change", () => syncCustomSelect(sel));
+}
+
+function initCustomSelects(root = document) {
+  if (!root) return;
+  root.querySelectorAll("select").forEach(enhanceSelect);
+}
+
 (async function init() {
   initThemeToggle();
   initChristmasVibe();
+  initCustomSelects();
   initViewMode();
   initMobileChrome();
   initParallaxBg();
