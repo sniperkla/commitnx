@@ -823,11 +823,31 @@ function getFilteredCommits() {
   });
 }
 
+function syncTopPager(page, totalPages, total, startIdx, endIdx, noun) {
+  const pager = $("topPager");
+  if (!pager) return;
+  if (!total || totalPages <= 1) {
+    pager.classList.add("hidden");
+    return;
+  }
+  pager.classList.remove("hidden");
+  const prevBtn = $("topPrevPageBtn");
+  const nextBtn = $("topNextPageBtn");
+  const label = $("topPagerLabel");
+  if (prevBtn) prevBtn.disabled = page <= 1;
+  if (nextBtn) nextBtn.disabled = page >= totalPages;
+  if (label) {
+    label.textContent = `${page} / ${totalPages}`;
+    label.title = `Showing ${startIdx + 1}–${endIdx} of ${total} ${noun}`;
+  }
+}
+
 function renderMainContent() {
   $("watchlistSubbar").classList.toggle("hidden", state.tab !== "watchlist");
   const container = $("mainContent");
 
   if (!state.loaded || (state.syncing && !state.commits.length)) {
+    syncTopPager(1, 1, 0, 0, 0, "");
     container.setAttribute("aria-busy", "true");
     container.innerHTML = renderFeedSkeleton(4);
     return;
@@ -835,6 +855,7 @@ function renderMainContent() {
   container.removeAttribute("aria-busy");
 
   if (state.tab === "watchlist" && !state.watchlist.length) {
+    syncTopPager(1, 1, 0, 0, 0, "");
     container.innerHTML = `
       <div class="empty-card">
         ${state.auth.authenticated ? "You haven't added any games yet." : "Sign in to build your personal game watchlist."}<br /><br />
@@ -853,6 +874,7 @@ function renderMainContent() {
 
   const commits = getFilteredCommits();
   if (!commits.length) {
+    syncTopPager(1, 1, 0, 0, 0, "");
     container.innerHTML = `<div class="empty-card">No matching updates right now.</div>`;
     return;
   }
@@ -938,6 +960,7 @@ function renderPaginatedList(container, mode, items) {
 
   container.dataset.viewMode = getEffectiveViewMode();
   const noun = mode === "games" ? "games" : "updates";
+  syncTopPager(state.page, totalPages, total, startIdx, endIdx, noun);
   container.innerHTML =
     itemsHtml + renderPaginationBar(state.page, totalPages, total, startIdx, endIdx, noun);
   syncReadMoreButtons(container);
@@ -1479,6 +1502,7 @@ function renderByGameView(container) {
   });
 
   if (!groups.length) {
+    syncTopPager(1, 1, 0, 0, 0, "");
     container.innerHTML = `<div class="empty-card">No matching games found.</div>`;
     return;
   }
@@ -2036,6 +2060,19 @@ function wireEvents() {
     state.page = 1;
     renderAll();
   });
+
+  const topPrevBtn = $("topPrevPageBtn");
+  if (topPrevBtn) {
+    topPrevBtn.addEventListener("click", () => {
+      if (state.page > 1) goToPage(state.page - 1);
+    });
+  }
+  const topNextBtn = $("topNextPageBtn");
+  if (topNextBtn) {
+    topNextBtn.addEventListener("click", () => {
+      goToPage(state.page + 1);
+    });
+  }
 
   const viewPills = $("viewModePills");
   if (viewPills) {

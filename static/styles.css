@@ -1709,8 +1709,66 @@ body {
   margin-left: 2px;
 }
 
-.view-mode-group {
+.control-tools-right {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-pager {
+  display: inline-flex;
+  align-items: center;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.top-pager-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.top-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .top-pager-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+}
+
+.top-pager-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.top-pager-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.top-pager-label {
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
 }
 
 .view-mode-group .filter-pill {
@@ -2076,6 +2134,10 @@ body {
   .filter-toggle {
     min-height: 34px;
     font-size: 11.5px;
+  }
+  .top-pager-btn {
+    width: 28px;
+    height: 28px;
   }
   .filter-drawer {
     display: grid;
