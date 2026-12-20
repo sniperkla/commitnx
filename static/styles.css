@@ -1385,6 +1385,10 @@ textarea {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
 .mini-pill.active {
@@ -1620,6 +1624,24 @@ textarea {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.console-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  opacity: 0.76;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.filter-pill.active .console-ico,
+.filter-pill:hover .console-ico,
+.mini-pill.active .console-ico,
+.mini-pill:hover .console-ico {
+  opacity: 1;
 }
 
 .filter-pill.active {
