@@ -9,7 +9,7 @@ const state = {
   shaderOnly: false,
   platformFilter: "All", // All | Switch 2 | Switch
   categoryFilter: "All",
-  dateFilter: "7d", // today | 24h | 7d | all
+  dateFilter: "24h", // today | 24h | 7d | all
   includeGlobalInWatchlist: true,
   gamesScope: "recent", // recent | all
   pickerPlatform: "All",
@@ -750,7 +750,7 @@ function hasActiveFilters() {
   return Boolean(
     state.platformFilter !== "All" ||
       state.categoryFilter !== "All" ||
-      state.dateFilter !== "7d" ||
+      state.dateFilter !== "24h" ||
       state.unreadOnly ||
       state.newGameOnly ||
       state.shaderOnly ||
@@ -1511,7 +1511,7 @@ function renderByGameView(container) {
     state.unreadOnly || state.newGameOnly || state.shaderOnly || state.categoryFilter !== "All"
   );
   const hasCommitOnlyFilter = Boolean(
-    hasStrictCommitFilter || (state.dateFilter !== "all" && state.dateFilter !== "7d")
+    hasStrictCommitFilter || (state.dateFilter !== "all" && state.dateFilter !== "24h")
   );
   const byGame = new Map();
 
@@ -2156,7 +2156,7 @@ function wireEvents() {
   $("resetFiltersBtn").addEventListener("click", () => {
     state.platformFilter = "All";
     state.categoryFilter = "All";
-    state.dateFilter = "7d";
+    state.dateFilter = "24h";
     state.unreadOnly = false;
     state.newGameOnly = false;
     state.shaderOnly = false;
