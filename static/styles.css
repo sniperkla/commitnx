@@ -2230,8 +2230,58 @@ body {
     min-height: 32px;
   }
   .pagination-bar {
-    justify-content: center;
-    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    margin-top: 14px;
+  }
+  .pagination-pages {
+    grid-column: 1 / -1;
+    order: -1;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    width: 100%;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+  }
+  .pagination-pages .page-btn-num,
+  .pagination-pages .page-ellipsis {
+    display: none;
+  }
+  .pagination-pages .page-mobile-indicator {
+    display: block;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pagination-pages .page-btn-nav {
+    min-width: 72px;
+    height: 30px;
+    padding: 0 10px;
+    background: var(--card);
+    border-color: var(--border);
+  }
+  .pagination-info {
+    min-width: 0;
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .page-size-select {
+    justify-self: end;
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 11.5px;
   }
   .modal {
     max-height: 88dvh;
@@ -2624,6 +2674,10 @@ body {
 .page-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.page-mobile-indicator {
+  display: none;
 }
 
 .page-ellipsis {

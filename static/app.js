@@ -900,17 +900,18 @@ function renderPaginationBar(page, totalPages, total, startIdx, endIdx, noun) {
   const pageBtns =
     totalPages > 1
       ? `<div class="pagination-pages">
-          <button type="button" class="page-btn" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>${ICO.chevLeft}<span>Prev</span></button>
+          <button type="button" class="page-btn page-btn-nav" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>${ICO.chevLeft}<span>Prev</span></button>
+          <span class="page-mobile-indicator" aria-hidden="true">${page} / ${totalPages}</span>
           ${buildPageNumbers(page, totalPages)
             .map((p) =>
               p === "..."
                 ? `<span class="page-ellipsis">…</span>`
-                : `<button type="button" class="page-btn ${p === page ? "active" : ""}" data-page="${p}" ${
+                : `<button type="button" class="page-btn page-btn-num ${p === page ? "active" : ""}" data-page="${p}" ${
                     p === page ? 'aria-current="page"' : ""
                   }>${p}</button>`
             )
             .join("")}
-          <button type="button" class="page-btn" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}><span>Next</span>${ICO.chevRight}</button>
+          <button type="button" class="page-btn page-btn-nav" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}><span>Next</span>${ICO.chevRight}</button>
         </div>`
       : "";
 
