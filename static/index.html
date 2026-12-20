@@ -9,9 +9,128 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=22" />
+  <link rel="stylesheet" href="/styles.css?v=23" />
 </head>
 <body>
+  <!-- Immersive Switch 1 (NX1) & Switch 2 (NX2) Parallax Backdrop -->
+  <div class="nx-parallax-bg" id="nxParallaxBg" data-bg-platform="All" aria-hidden="true">
+    <!-- Layer 1 (Far): Ambient Switch 1 & Switch 2 dual-platform glow orbs -->
+    <div class="nx-plx-layer nx-plx-far">
+      <div class="nx-orb nx-orb-s1-blue"></div>
+      <div class="nx-orb nx-orb-s1-red"></div>
+      <div class="nx-orb nx-orb-s2-violet"></div>
+      <div class="nx-orb nx-orb-s2-cyan"></div>
+      <div class="nx-orb nx-orb-s2-coral"></div>
+    </div>
+    <div class="nx-plx-grid"></div>
+
+    <!-- Layer 2 (Mid): Switch 1 & Switch 2 hardware wireframe silhouettes -->
+    <div class="nx-plx-layer nx-plx-mid">
+      <!-- Switch 1 (NX1) Console Silhouette — Left -->
+      <svg class="nx-console nx-console-s1" viewBox="0 0 380 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Left Neon Blue Joy-Con -->
+        <path d="M68 20H46C28 20 14 34 14 52V128C14 146 28 160 46 160H68V20Z" class="nx-s1-blue-stroke" stroke-width="2.2" fill="rgba(0,183,255,0.06)"/>
+        <line x1="46" y1="36" x2="56" y2="36" class="nx-s1-blue-stroke" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="42" cy="62" r="11" class="nx-s1-blue-stroke" stroke-width="2"/>
+        <circle cx="42" cy="62" r="4" class="nx-s1-blue-fill"/>
+        <circle cx="42" cy="96" r="3.5" class="nx-s1-blue-stroke" stroke-width="1.6"/>
+        <circle cx="42" cy="116" r="3.5" class="nx-s1-blue-stroke" stroke-width="1.6"/>
+        <circle cx="32" cy="106" r="3.5" class="nx-s1-blue-stroke" stroke-width="1.6"/>
+        <circle cx="52" cy="106" r="3.5" class="nx-s1-blue-stroke" stroke-width="1.6"/>
+        <rect x="45" y="130" width="10" height="10" rx="2" class="nx-s1-blue-stroke" stroke-width="1.6"/>
+        <!-- Center Console Screen -->
+        <rect x="68" y="20" width="244" height="140" rx="6" class="nx-frame-stroke" stroke-width="2" fill="rgba(128,128,128,0.03)"/>
+        <rect x="84" y="34" width="212" height="112" rx="4" class="nx-frame-stroke-soft" stroke-width="1.5" stroke-dasharray="5 5"/>
+        <!-- Subtle NX1 Badge -->
+        <text x="190" y="96" text-anchor="middle" class="nx-svg-label nx-s1-label">NX 1</text>
+        <!-- Right Neon Red Joy-Con -->
+        <path d="M312 20H334C352 20 366 34 366 52V128C366 146 352 160 334 160H312V20Z" class="nx-s1-red-stroke" stroke-width="2.2" fill="rgba(230,0,18,0.06)"/>
+        <line x1="324" y1="36" x2="334" y2="36" class="nx-s1-red-stroke" stroke-width="2" stroke-linecap="round"/>
+        <line x1="329" y1="31" x2="329" y2="41" class="nx-s1-red-stroke" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="338" cy="62" r="3.5" class="nx-s1-red-stroke" stroke-width="1.6"/>
+        <circle cx="338" cy="82" r="3.5" class="nx-s1-red-stroke" stroke-width="1.6"/>
+        <circle cx="328" cy="72" r="3.5" class="nx-s1-red-stroke" stroke-width="1.6"/>
+        <circle cx="348" cy="72" r="3.5" class="nx-s1-red-stroke" stroke-width="1.6"/>
+        <circle cx="338" cy="112" r="11" class="nx-s1-red-stroke" stroke-width="2"/>
+        <circle cx="338" cy="112" r="4" class="nx-s1-red-fill"/>
+        <circle cx="330" cy="138" r="5" class="nx-s1-red-stroke" stroke-width="1.6"/>
+      </svg>
+
+      <!-- Switch 2 (NX2) Console Silhouette — Right (Wider bezel, Magnetic Joy-Con 2 rails, '2' emblem) -->
+      <svg class="nx-console nx-console-s2" viewBox="0 0 420 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Left Magnetic Joy-Con 2 (Cyan Accent Rail) -->
+        <path d="M72 16H48C28 16 12 32 12 52V138C12 158 28 174 48 174H72V16Z" class="nx-s2-violet-stroke" stroke-width="2.2" fill="rgba(124,58,237,0.06)"/>
+        <line x1="72" y1="28" x2="72" y2="162" class="nx-s2-cyan-stroke" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="43" cy="64" r="12.5" class="nx-s2-cyan-stroke" stroke-width="2"/>
+        <circle cx="43" cy="64" r="5" class="nx-s2-cyan-fill"/>
+        <circle cx="43" cy="102" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="43" cy="124" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="32" cy="113" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="54" cy="113" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <!-- Wider Edge-to-Edge Switch 2 Display -->
+        <rect x="78" y="16" width="264" height="158" rx="8" class="nx-s2-violet-stroke" stroke-width="2.2" fill="rgba(124,58,237,0.03)"/>
+        <rect x="88" y="25" width="244" height="140" rx="5" class="nx-frame-stroke-soft" stroke-width="1.4"/>
+        <!-- Geometric '2' Emblem -->
+        <path d="M191 74C191 65 198 59 209 59C220 59 227 65 227 74C227 83 220 89 207 98L192 109V117H229" class="nx-s2-violet-stroke" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+        <text x="210" y="144" text-anchor="middle" class="nx-svg-label nx-s2-label">SWITCH 2</text>
+        <!-- Right Magnetic Joy-Con 2 (Coral Accent Rail + C-Button) -->
+        <path d="M348 16H372C392 16 408 32 408 52V138C408 158 392 174 372 174H348V16Z" class="nx-s2-violet-stroke" stroke-width="2.2" fill="rgba(255,90,95,0.05)"/>
+        <line x1="348" y1="28" x2="348" y2="162" class="nx-s2-coral-stroke" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="377" cy="60" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="377" cy="82" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="366" cy="71" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="388" cy="71" r="3.8" class="nx-s2-violet-stroke" stroke-width="1.6"/>
+        <circle cx="377" cy="115" r="12.5" class="nx-s2-coral-stroke" stroke-width="2"/>
+        <circle cx="377" cy="115" r="5" class="nx-s2-coral-fill"/>
+        <rect x="363" y="142" width="11" height="11" rx="3" class="nx-s2-coral-stroke" stroke-width="1.6"/>
+      </svg>
+
+      <!-- Lower Scroll Depth: Switch 1 Iconic Snap Logo Wireframe (Left) -->
+      <svg class="nx-console nx-console-s1-low" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M78 18H56C35 18 18 35 18 56V124C18 145 35 162 56 162H78V18Z" class="nx-s1-blue-stroke" stroke-width="3" fill="rgba(0,183,255,0.05)"/>
+        <circle cx="49" cy="62" r="12" class="nx-s1-blue-stroke" stroke-width="2.5"/>
+        <path d="M102 32H124C145 32 162 49 162 70V138C162 159 145 176 124 176H102V32Z" class="nx-s1-red-stroke" stroke-width="3" fill="rgba(230,0,18,0.05)"/>
+        <circle cx="131" cy="116" r="12" class="nx-s1-red-fill"/>
+      </svg>
+
+      <!-- Lower Scroll Depth: Switch 2 Dual-Snap Emblem (Right) -->
+      <svg class="nx-console nx-console-s2-low" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M72 22H52C33 22 18 37 18 56V124C18 143 33 158 52 158H72V22Z" class="nx-s2-cyan-stroke" stroke-width="2.8" fill="rgba(6,182,212,0.05)"/>
+        <circle cx="46" cy="64" r="11" class="nx-s2-cyan-stroke" stroke-width="2.4"/>
+        <path d="M90 22H110C129 22 144 37 144 56V124C144 143 129 158 110 158H90V22Z" class="nx-s2-coral-stroke" stroke-width="2.8" fill="rgba(255,90,95,0.05)"/>
+        <circle cx="116" cy="110" r="11" class="nx-s2-coral-fill"/>
+        <path d="M164 62C164 52 172 45 184 45C196 45 204 52 204 62C204 72 197 79 182 90L164 104V116H206" class="nx-s2-violet-stroke" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Layer 3 (Near, faster): Minimalist hardware micro-motifs -->
+    <div class="nx-plx-layer nx-plx-near">
+      <!-- ABXY Diamond Cluster (Top Right) -->
+      <svg class="nx-motif nx-motif-abxy" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="44" cy="16" r="10" class="nx-s2-violet-stroke" stroke-width="1.8"/>
+        <circle cx="44" cy="72" r="10" class="nx-s2-violet-stroke" stroke-width="1.8"/>
+        <circle cx="16" cy="44" r="10" class="nx-s2-cyan-stroke" stroke-width="1.8"/>
+        <circle cx="72" cy="44" r="10" class="nx-s2-coral-stroke" stroke-width="1.8"/>
+      </svg>
+      <!-- Analog Ring (Mid Left) -->
+      <svg class="nx-motif nx-motif-stick" viewBox="0 0 76 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="38" cy="38" r="30" class="nx-s1-blue-stroke" stroke-width="1.6" stroke-dasharray="6 6"/>
+        <circle cx="38" cy="38" r="16" class="nx-s1-blue-stroke" stroke-width="1.8"/>
+        <circle cx="38" cy="38" r="5" class="nx-s1-red-fill"/>
+      </svg>
+      <!-- Plus/Minus Hardware Marks (Mid Right) -->
+      <svg class="nx-motif nx-motif-plus" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="32" y1="14" x2="32" y2="50" class="nx-s1-red-stroke" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="14" y1="32" x2="50" y2="32" class="nx-s1-red-stroke" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <!-- Magnetic Rail Pulse (Lower Left) -->
+      <svg class="nx-motif nx-motif-rail" viewBox="0 0 60 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="18" y="10" width="6" height="100" rx="3" class="nx-s2-cyan-stroke" stroke-width="1.8"/>
+        <rect x="36" y="24" width="6" height="72" rx="3" class="nx-s2-violet-stroke" stroke-width="1.8"/>
+      </svg>
+    </div>
+  </div>
+
   <div class="page">
     <!-- Minimal Header -->
     <header class="header">
@@ -323,6 +442,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=26"></script>
+  <script src="/app.js?v=27"></script>
 </body>
 </html>

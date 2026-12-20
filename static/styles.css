@@ -1,6 +1,7 @@
 :root {
-  --bg: #f5f5f7;
+  --bg: #f4f5f8;
   --card: #ffffff;
+  --card-glass: rgba(255, 255, 255, 0.86);
   --card-soft: #f8f9fb;
   --border: #e5e7eb;
   --text: #111827;
@@ -19,12 +20,19 @@
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 4px 14px rgba(0, 0, 0, 0.03);
   --skel-base: #e5e7eb;
   --skel-shine: #f3f4f6;
+  --nx-grid-dot: rgba(17, 24, 39, 0.06);
+  --nx-frame: rgba(17, 24, 39, 0.22);
+  --nx-frame-soft: rgba(17, 24, 39, 0.12);
+  --nx-orb-opacity: 0.24;
+  --nx-console-opacity: 0.34;
+  --nx-motif-opacity: 0.32;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1013;
+    --bg: #0c0d11;
     --card: #181a1f;
+    --card-glass: rgba(24, 26, 31, 0.82);
     --card-soft: #21242b;
     --border: #2a2e37;
     --text: #f3f4f6;
@@ -42,6 +50,12 @@
     --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
     --skel-base: #262a33;
     --skel-shine: #323744;
+    --nx-grid-dot: rgba(255, 255, 255, 0.055);
+    --nx-frame: rgba(243, 244, 246, 0.22);
+    --nx-frame-soft: rgba(243, 244, 246, 0.12);
+    --nx-orb-opacity: 0.28;
+    --nx-console-opacity: 0.3;
+    --nx-motif-opacity: 0.34;
   }
 }
 
@@ -56,9 +70,288 @@ body {
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Immersive Switch 1 (NX1) & Switch 2 (NX2) Parallax Backdrop */
+.nx-parallax-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout paint style;
+  --nx-scroll: 0px;
+  --nx-mx: 0px;
+  --nx-my: 0px;
+}
+
+.nx-plx-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--nx-grid-dot) 1.1px, transparent 1.1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 35%, transparent 100%);
+}
+
+.nx-plx-layer {
+  position: absolute;
+  inset: -12% -6%;
+  will-change: transform;
+}
+
+.nx-plx-far {
+  transform: translate3d(
+    calc(var(--nx-mx) * 0.45),
+    calc(var(--nx-scroll) * -0.07 + var(--nx-my) * 0.45),
+    0
+  );
+}
+
+.nx-plx-mid {
+  transform: translate3d(
+    calc(var(--nx-mx) * 1.1),
+    calc(var(--nx-scroll) * -0.18 + var(--nx-my) * 1.1),
+    0
+  );
+}
+
+.nx-plx-near {
+  transform: translate3d(
+    calc(var(--nx-mx) * 1.9),
+    calc(var(--nx-scroll) * -0.3 + var(--nx-my) * 1.9),
+    0
+  );
+}
+
+/* Ambient Platform Glow Orbs */
+.nx-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(84px);
+  opacity: var(--nx-orb-opacity);
+  transition: opacity 0.45s ease, transform 0.55s ease;
+}
+
+.nx-orb-s1-blue {
+  width: 440px;
+  height: 440px;
+  top: 2%;
+  left: -8%;
+  background: radial-gradient(circle, #00b7ff 0%, rgba(0, 183, 255, 0) 70%);
+}
+
+.nx-orb-s1-red {
+  width: 390px;
+  height: 390px;
+  top: 46%;
+  left: -6%;
+  background: radial-gradient(circle, #e60012 0%, rgba(230, 0, 18, 0) 70%);
+}
+
+.nx-orb-s2-violet {
+  width: 480px;
+  height: 480px;
+  top: -2%;
+  right: -8%;
+  background: radial-gradient(circle, #7c3aed 0%, rgba(124, 58, 237, 0) 70%);
+}
+
+.nx-orb-s2-cyan {
+  width: 380px;
+  height: 380px;
+  top: 38%;
+  right: -5%;
+  background: radial-gradient(circle, #06b6d4 0%, rgba(6, 182, 212, 0) 70%);
+}
+
+.nx-orb-s2-coral {
+  width: 340px;
+  height: 340px;
+  top: 76%;
+  right: 8%;
+  background: radial-gradient(circle, #ff5a5f 0%, rgba(255, 90, 95, 0) 70%);
+}
+
+/* Vector Console Silhouettes */
+.nx-console {
+  position: absolute;
+  opacity: var(--nx-console-opacity);
+  transition: opacity 0.45s ease, transform 0.55s ease;
+}
+
+.nx-console-s1 {
+  width: clamp(260px, 32vw, 430px);
+  top: 10%;
+  left: max(-90px, calc(50% - 760px));
+  transform: rotate(-11deg);
+}
+
+.nx-console-s2 {
+  width: clamp(280px, 34vw, 460px);
+  top: 14%;
+  right: max(-95px, calc(50% - 780px));
+  transform: rotate(10deg);
+}
+
+.nx-console-s1-low {
+  width: clamp(150px, 16vw, 220px);
+  top: 76%;
+  left: max(-24px, calc(50% - 680px));
+  transform: rotate(12deg);
+}
+
+.nx-console-s2-low {
+  width: clamp(175px, 19vw, 250px);
+  top: 80%;
+  right: max(-24px, calc(50% - 690px));
+  transform: rotate(-9deg);
+}
+
+/* Near-Layer Hardware Micro-Motifs */
+.nx-motif {
+  position: absolute;
+  opacity: var(--nx-motif-opacity);
+  transition: opacity 0.45s ease;
+}
+
+.nx-motif-abxy {
+  width: 74px;
+  top: 52%;
+  right: max(14px, calc(50% - 600px));
+  transform: rotate(14deg);
+}
+
+.nx-motif-stick {
+  width: 68px;
+  top: 44%;
+  left: max(14px, calc(50% - 590px));
+}
+
+.nx-motif-plus {
+  width: 44px;
+  top: 102%;
+  right: max(36px, calc(50% - 560px));
+  transform: rotate(18deg);
+}
+
+.nx-motif-rail {
+  width: 48px;
+  top: 112%;
+  left: max(28px, calc(50% - 570px));
+  transform: rotate(-14deg);
+}
+
+/* SVG Hardware Palette */
+.nx-s1-blue-stroke { stroke: #00b7ff; }
+.nx-s1-blue-fill { fill: #00b7ff; }
+.nx-s1-red-stroke { stroke: #e60012; }
+.nx-s1-red-fill { fill: #e60012; }
+.nx-s2-violet-stroke { stroke: #8b5cf6; }
+.nx-s2-cyan-stroke { stroke: #06b6d4; }
+.nx-s2-cyan-fill { fill: #06b6d4; }
+.nx-s2-coral-stroke { stroke: #ff5a5f; }
+.nx-s2-coral-fill { fill: #ff5a5f; }
+.nx-frame-stroke { stroke: var(--nx-frame); }
+.nx-frame-stroke-soft { stroke: var(--nx-frame-soft); }
+.nx-svg-label {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+.nx-s1-label {
+  font-size: 16px;
+  fill: var(--nx-frame);
+}
+.nx-s2-label {
+  font-size: 12px;
+  fill: #8b5cf6;
+  opacity: 0.75;
+}
+
+/* Reactive Platform Filter Emphasis */
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-orb-s1-blue,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-orb-s1-red,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-console-s1,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-console-s1-low,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-motif-stick,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-motif-plus {
+  opacity: 0.06;
+}
+
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-orb-s2-violet,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-orb-s2-cyan,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-orb-s2-coral {
+  opacity: calc(var(--nx-orb-opacity) * 1.35);
+}
+
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-console-s2,
+.nx-parallax-bg[data-bg-platform="Switch 2"] .nx-console-s2-low {
+  opacity: calc(var(--nx-console-opacity) * 1.3);
+}
+
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-orb-s2-violet,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-orb-s2-cyan,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-orb-s2-coral,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-console-s2,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-console-s2-low,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-motif-abxy,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-motif-rail {
+  opacity: 0.06;
+}
+
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-orb-s1-blue,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-orb-s1-red {
+  opacity: calc(var(--nx-orb-opacity) * 1.35);
+}
+
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-console-s1,
+.nx-parallax-bg[data-bg-platform="Switch"] .nx-console-s1-low {
+  opacity: calc(var(--nx-console-opacity) * 1.3);
+}
+
+@media (max-width: 640px) {
+  .nx-orb {
+    filter: blur(64px);
+    transform: scale(0.72);
+  }
+  .nx-console-s1 {
+    width: 220px;
+    top: 8%;
+    left: -72px;
+    opacity: calc(var(--nx-console-opacity) * 0.7);
+  }
+  .nx-console-s2 {
+    width: 240px;
+    top: 22%;
+    right: -78px;
+    opacity: calc(var(--nx-console-opacity) * 0.7);
+  }
+  .nx-console-s1-low,
+  .nx-console-s2-low {
+    width: 140px;
+    opacity: calc(var(--nx-console-opacity) * 0.65);
+  }
+  .nx-motif {
+    opacity: calc(var(--nx-motif-opacity) * 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-plx-layer {
+    transform: none !important;
+  }
+  .nx-orb,
+  .nx-console,
+  .nx-motif {
+    transition: none !important;
+  }
 }
 
 .page {
+  position: relative;
+  z-index: 1;
   max-width: 920px;
   margin: 0 auto;
   padding: 20px 18px 64px;
@@ -372,7 +665,9 @@ body {
 
 /* Unified Navigation, Search & Filter Panel */
 .control-panel {
-  background: var(--card);
+  background: var(--card-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 10px 12px;
@@ -713,7 +1008,9 @@ body {
 .tab-subbar {
   margin-bottom: 12px;
   padding: 8px 12px;
-  background: var(--card);
+  background: var(--card-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: 11px;
 }
@@ -758,7 +1055,9 @@ body {
 }
 
 .news-card {
-  background: var(--card);
+  background: var(--card-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px 18px;
@@ -933,7 +1232,9 @@ body {
   gap: 10px;
   margin-top: 18px;
   padding: 12px 14px;
-  background: var(--card);
+  background: var(--card-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -1086,7 +1387,9 @@ body {
 
 /* By-Game Grouped Cards */
 .game-group-card {
-  background: var(--card);
+  background: var(--card-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px 18px;
@@ -1175,7 +1478,9 @@ body {
 .empty-card {
   text-align: center;
   padding: 44px 20px;
-  background: var(--card);
+  background: var(--card-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text-2);

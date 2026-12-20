@@ -658,6 +658,8 @@ function syncFilterControls() {
     badge.classList.toggle("hidden", secCount === 0);
   }
   $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
+  const bg = $("nxParallaxBg");
+  if (bg) bg.dataset.bgPlatform = state.platformFilter || "All";
 }
 
 function renderFilterStrip() {
@@ -2065,7 +2067,58 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+function initParallaxBg() {
+  const bg = $("nxParallaxBg");
+  if (!bg) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  let rafId = 0;
+  let targetScroll = window.scrollY || 0;
+  let targetMx = 0;
+  let targetMy = 0;
+
+  const apply = () => {
+    rafId = 0;
+    const clamped = Math.min(targetScroll, 2200) + Math.max(0, targetScroll - 2200) * 0.14;
+    const bounded = Math.min(clamped, 3000);
+    bg.style.setProperty("--nx-scroll", `${bounded.toFixed(1)}px`);
+    bg.style.setProperty("--nx-mx", `${targetMx.toFixed(1)}px`);
+    bg.style.setProperty("--nx-my", `${targetMy.toFixed(1)}px`);
+  };
+
+  const schedule = () => {
+    if (!rafId) rafId = requestAnimationFrame(apply);
+  };
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      targetScroll = window.scrollY || window.pageYOffset || 0;
+      schedule();
+    },
+    { passive: true }
+  );
+
+  if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
+        const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5;
+        targetMx = -nx * 18;
+        targetMy = -ny * 14;
+        schedule();
+      },
+      { passive: true }
+    );
+  }
+
+  apply();
+}
+
 (async function init() {
+  initParallaxBg();
   wireEvents();
   await loadFeed();
 })();
