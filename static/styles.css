@@ -1830,7 +1830,7 @@ textarea {
 #mainContent[data-view-mode="grid"] .games-grid-wrap {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px 22px;
   align-items: stretch;
 }
 
@@ -1842,7 +1842,7 @@ textarea {
   height: 100%;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
 }
 
 #mainContent[data-view-mode="grid"] .card-top {
@@ -1963,7 +1963,7 @@ textarea {
   height: 100%;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-header {
@@ -4308,12 +4308,13 @@ textarea {
   }
 }
 
-/* Nintendo Switch 1 (Slide) & Switch 2 (Magnetic Snap) Attachable Joy-Con Hover & Modal Effects */
+/* Nintendo Switch 1 (Float -> Slide-Hit) & Switch 2 (Float -> Magnetic Snap-Hit) Joy-Con Effects */
 .news-card,
 .game-group-card {
   position: relative;
   overflow: visible;
-  transition: border-color 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Attachable Joy-Con controllers on both sides of card */
@@ -4327,13 +4328,66 @@ textarea {
   z-index: 4;
   opacity: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.3));
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-joycon svg {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* Contact seam flash when Joy-Con hits & locks onto the console edge */
+.card-joycon::after,
+.detail-joycon::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.card-joycon-l::after,
+.detail-joycon-l::after {
+  right: -2px;
+}
+
+.card-joycon-r::after,
+.detail-joycon-r::after {
+  left: -2px;
+}
+
+[data-card-platform="sw1"] > .card-joycon-l::after,
+[data-detail-platform="sw1"] .detail-joycon-l::after,
+[data-card-platform="dual"] > .card-joycon-l::after,
+[data-detail-platform="dual"] .detail-joycon-l::after {
+  background: #00d4ff;
+  box-shadow: 0 0 12px 2px rgba(0, 212, 255, 0.78);
+}
+
+[data-card-platform="sw1"] > .card-joycon-r::after,
+[data-detail-platform="sw1"] .detail-joycon-r::after {
+  background: #ff4530;
+  box-shadow: 0 0 12px 2px rgba(255, 69, 48, 0.78);
+}
+
+[data-card-platform="sw2"] > .card-joycon-l::after,
+[data-detail-platform="sw2"] .detail-joycon-l::after {
+  background: #00e1ff;
+  box-shadow: 0 0 14px 3px rgba(0, 225, 255, 0.9);
+}
+
+[data-card-platform="sw2"] > .card-joycon-r::after,
+[data-detail-platform="sw2"] .detail-joycon-r::after,
+[data-card-platform="dual"] > .card-joycon-r::after,
+[data-detail-platform="dual"] .detail-joycon-r::after {
+  background: #ff4d6d;
+  box-shadow: 0 0 14px 3px rgba(255, 77, 109, 0.9);
 }
 
 .card-joycon-l {
@@ -4353,37 +4407,82 @@ textarea {
 #mainContent[data-view-mode="grid"] .card-joycon-l { left: -17px; }
 #mainContent[data-view-mode="grid"] .card-joycon-r { right: -17px; }
 
-/* Switch 1 (NX1): Joy-Cons SLIDE down onto both rails with tactile click */
-[data-card-platform="sw1"] > .card-joycon-l {
-  transform: translate3d(0, -34px, 0);
-  transition: transform 0.34s cubic-bezier(0.22, 1.24, 0.36, 1), opacity 0.2s ease;
-}
-
-[data-card-platform="sw1"] > .card-joycon-r {
-  transform: translate3d(0, -34px, 0);
-  transition: transform 0.34s cubic-bezier(0.22, 1.24, 0.36, 1) 45ms, opacity 0.2s ease 45ms;
-}
-
-/* Switch 2 (NX2): Joy-Con 2 grips SNAP horizontally inward magnetically */
-[data-card-platform="sw2"] > .card-joycon-l {
-  transform: translate3d(-20px, 0, 0) scale(0.96);
-  transition: transform 0.24s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.16s ease;
-}
-
-[data-card-platform="sw2"] > .card-joycon-r {
-  transform: translate3d(20px, 0, 0) scale(0.96);
-  transition: transform 0.24s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.16s ease;
-}
-
-/* Dual (SW1 left slide + SW2 right magnetic snap) */
+/* Resting detached poses before hover */
+[data-card-platform="sw1"] > .card-joycon-l,
 [data-card-platform="dual"] > .card-joycon-l {
-  transform: translate3d(0, -34px, 0);
-  transition: transform 0.32s cubic-bezier(0.22, 1.24, 0.36, 1), opacity 0.2s ease;
+  transform: translate3d(-10px, -44px, 0) rotate(-6deg) scale(0.93);
+}
+[data-card-platform="sw1"] > .card-joycon-r {
+  transform: translate3d(10px, -44px, 0) rotate(6deg) scale(0.93);
+}
+[data-card-platform="sw2"] > .card-joycon-l {
+  transform: translate3d(-38px, 6px, 0) rotate(-5deg) scale(0.92);
+}
+[data-card-platform="sw2"] > .card-joycon-r,
+[data-card-platform="dual"] > .card-joycon-r {
+  transform: translate3d(38px, 6px, 0) rotate(5deg) scale(0.92);
 }
 
-[data-card-platform="dual"] > .card-joycon-r {
-  transform: translate3d(20px, 0, 0) scale(0.96);
-  transition: transform 0.24s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.16s ease;
+/* Switch 1: Natural float-in above rail -> slide down -> latch HIT -> micro settle */
+@keyframes nx-sw1-attach-l {
+  0%   { opacity: 0; transform: translate3d(-12px, -50px, 0) rotate(-7deg) scale(0.92); }
+  26%  { opacity: 1; transform: translate3d(-4px, -36px, 0) rotate(-2.5deg) scale(0.99); }
+  46%  { opacity: 1; transform: translate3d(0, -24px, 0) rotate(0deg) scale(1); }
+  76%  { opacity: 1; transform: translate3d(0, 4.5px, 0) rotate(0deg) scaleY(0.97) scaleX(1.025); }
+  89%  { opacity: 1; transform: translate3d(0, -1.5px, 0) rotate(0deg) scaleY(1.01) scaleX(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes nx-sw1-attach-r {
+  0%   { opacity: 0; transform: translate3d(12px, -50px, 0) rotate(7deg) scale(0.92); }
+  26%  { opacity: 1; transform: translate3d(4px, -36px, 0) rotate(2.5deg) scale(0.99); }
+  46%  { opacity: 1; transform: translate3d(0, -24px, 0) rotate(0deg) scale(1); }
+  76%  { opacity: 1; transform: translate3d(0, 4.5px, 0) rotate(0deg) scaleY(0.97) scaleX(1.025); }
+  89%  { opacity: 1; transform: translate3d(0, -1.5px, 0) rotate(0deg) scaleY(1.01) scaleX(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+/* Switch 2: Natural float beside console -> magnetic pull -> crisp horizontal snap HIT -> lock */
+@keyframes nx-sw2-snap-l {
+  0%   { opacity: 0; transform: translate3d(-44px, 8px, 0) rotate(-6deg) scale(0.9); }
+  34%  { opacity: 1; transform: translate3d(-26px, -3px, 0) rotate(-2.6deg) scale(0.99); }
+  54%  { opacity: 1; transform: translate3d(-19px, -1px, 0) rotate(-1deg) scale(1); }
+  74%  { opacity: 1; transform: translate3d(3.5px, 0, 0) rotate(0deg) scaleX(0.93) scaleY(1.035); }
+  87%  { opacity: 1; transform: translate3d(-1.5px, 0, 0) rotate(0deg) scaleX(1.02) scaleY(0.99); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes nx-sw2-snap-r {
+  0%   { opacity: 0; transform: translate3d(44px, 8px, 0) rotate(6deg) scale(0.9); }
+  34%  { opacity: 1; transform: translate3d(26px, -3px, 0) rotate(2.6deg) scale(0.99); }
+  54%  { opacity: 1; transform: translate3d(19px, -1px, 0) rotate(1deg) scale(1); }
+  74%  { opacity: 1; transform: translate3d(-3.5px, 0, 0) rotate(0deg) scaleX(0.93) scaleY(1.035); }
+  87%  { opacity: 1; transform: translate3d(1.5px, 0, 0) rotate(0deg) scaleX(1.02) scaleY(0.99); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+/* Contact seam flash synced to hit impact */
+@keyframes nx-seam-flash {
+  0%, 68% { opacity: 0; transform: scaleY(0.55); }
+  76%     { opacity: 1; transform: scaleY(1.04); }
+  100%    { opacity: 0; transform: scaleY(0.85); }
+}
+
+/* Subtle physical card recoil when Joy-Cons hit & lock */
+@keyframes nx-card-hit-sw1 {
+  0%   { transform: translateY(0); }
+  55%  { transform: translateY(-2px); }
+  78%  { transform: translateY(0px); }
+  90%  { transform: translateY(-2.5px); }
+  100% { transform: translateY(-2px); }
+}
+
+@keyframes nx-card-hit-sw2 {
+  0%   { transform: translateY(0) scaleX(1); }
+  55%  { transform: translateY(-2px) scaleX(1); }
+  74%  { transform: translateY(-2px) scaleX(0.994); }
+  88%  { transform: translateY(-2px) scaleX(1.003); }
+  100% { transform: translateY(-2px) scaleX(1); }
 }
 
 /* Core / Engine subtle rail accent */
@@ -4404,55 +4503,6 @@ textarea {
 .news-card[data-card-platform="core"]::before { left: 0; }
 .news-card[data-card-platform="core"]::after { right: 0; }
 
-/* Hold-to-dive top progress hairline */
-.card-hold-bar {
-  position: absolute;
-  top: 0;
-  left: 10px;
-  right: 10px;
-  height: 2.5px;
-  border-radius: 999px;
-  pointer-events: none;
-  z-index: 5;
-  transform-origin: left center;
-  transform: scaleX(0);
-  opacity: 0;
-  background: var(--blue);
-  transition: transform 0.12s ease-out, opacity 0.14s ease;
-}
-
-[data-card-platform="sw1"] > .card-hold-bar {
-  background: linear-gradient(90deg, #00c3e3 0%, #ff3c28 100%);
-}
-
-[data-card-platform="sw2"] > .card-hold-bar {
-  background: linear-gradient(90deg, #22d3ee 0%, #a78bfa 50%, #ff5a5f 100%);
-}
-
-[data-card-platform="dual"] > .card-hold-bar {
-  background: linear-gradient(90deg, #00c3e3 0%, #a78bfa 55%, #ff5a5f 100%);
-}
-
-.news-card.is-holding,
-.game-group-card.is-holding {
-  transform: scale(0.992);
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.news-card.is-holding > .card-hold-bar,
-.game-group-card.is-holding > .card-hold-bar {
-  opacity: 1;
-  transform: scaleX(1);
-  transition: transform 420ms linear, opacity 80ms ease;
-}
-
-.news-card.is-holding > .card-joycon,
-.game-group-card.is-holding > .card-joycon {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
 /* Ready-to-deep-dive cue pill */
 .deep-dive-cue {
   opacity: 0.62;
@@ -4466,26 +4516,62 @@ textarea {
     transform: translateY(-2px);
     z-index: 6;
   }
-  .news-card:hover > .card-joycon,
-  .game-group-card:hover > .card-joycon {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+  .news-card[data-card-platform="sw1"]:hover,
+  .game-group-card[data-card-platform="sw1"]:hover {
+    border-color: rgba(0, 195, 227, 0.38);
+    animation: nx-card-hit-sw1 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
+  .news-card[data-card-platform="sw2"]:hover,
+  .game-group-card[data-card-platform="sw2"]:hover {
+    border-color: rgba(167, 139, 250, 0.44);
+    animation: nx-card-hit-sw2 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .news-card[data-card-platform="dual"]:hover {
+    border-color: rgba(167, 139, 250, 0.38);
+    animation: nx-card-hit-sw2 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* Hover immediately runs natural float -> hit -> attach */
+  [data-card-platform="sw1"]:hover > .card-joycon-l {
+    animation: nx-sw1-attach-l 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  [data-card-platform="sw1"]:hover > .card-joycon-r {
+    animation: nx-sw1-attach-r 0.58s cubic-bezier(0.22, 1, 0.36, 1) 75ms forwards;
+  }
+  [data-card-platform="sw1"]:hover > .card-joycon-l::after {
+    animation: nx-seam-flash 0.58s ease-out forwards;
+  }
+  [data-card-platform="sw1"]:hover > .card-joycon-r::after {
+    animation: nx-seam-flash 0.58s ease-out 75ms forwards;
+  }
+
+  [data-card-platform="sw2"]:hover > .card-joycon-l {
+    animation: nx-sw2-snap-l 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  [data-card-platform="sw2"]:hover > .card-joycon-r {
+    animation: nx-sw2-snap-r 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  [data-card-platform="sw2"]:hover > .card-joycon::after {
+    animation: nx-seam-flash 0.54s ease-out forwards;
+  }
+
+  [data-card-platform="dual"]:hover > .card-joycon-l {
+    animation: nx-sw1-attach-l 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  [data-card-platform="dual"]:hover > .card-joycon-r {
+    animation: nx-sw2-snap-r 0.54s cubic-bezier(0.22, 1, 0.36, 1) 45ms forwards;
+  }
+  [data-card-platform="dual"]:hover > .card-joycon-l::after {
+    animation: nx-seam-flash 0.58s ease-out forwards;
+  }
+  [data-card-platform="dual"]:hover > .card-joycon-r::after {
+    animation: nx-seam-flash 0.54s ease-out 45ms forwards;
+  }
+
   .news-card[data-card-platform="core"]:hover::before,
   .news-card[data-card-platform="core"]:hover::after {
     opacity: 1;
     transform: scaleY(1);
-  }
-  .news-card[data-card-platform="sw1"]:hover,
-  .game-group-card[data-card-platform="sw1"]:hover {
-    border-color: rgba(0, 195, 227, 0.36);
-  }
-  .news-card[data-card-platform="sw2"]:hover,
-  .game-group-card[data-card-platform="sw2"]:hover {
-    border-color: rgba(167, 139, 250, 0.42);
-  }
-  .news-card[data-card-platform="dual"]:hover {
-    border-color: rgba(167, 139, 250, 0.36);
   }
   .news-card:hover .deep-dive-cue,
   .game-group-card:hover .deep-dive-cue {
@@ -4505,7 +4591,7 @@ textarea {
   }
 }
 
-/* Deep Dive Modal with Attachable Switch 1 (Slide) & Switch 2 (Snap) Joy-Cons */
+/* Deep Dive Modal with Natural Float -> Hit -> Attach Joy-Cons */
 .detail-console-shell {
   position: relative;
   display: flex;
@@ -4516,6 +4602,7 @@ textarea {
 }
 
 .detail-joycon {
+  position: relative;
   width: 38px;
   height: 152px;
   flex-shrink: 0;
@@ -4523,7 +4610,7 @@ textarea {
   z-index: 2;
   opacity: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.38));
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.4));
 }
 
 .detail-joycon:empty {
@@ -4544,39 +4631,78 @@ textarea {
   margin-left: -1px;
 }
 
-/* Modal Switch 1: Joy-Cons slide down along both rails */
-.detail-console-shell[data-detail-platform="sw1"] .detail-joycon-l {
-  transform: translate3d(0, -56px, 0);
-  transition: transform 0.42s cubic-bezier(0.22, 1.22, 0.36, 1) 40ms, opacity 0.22s ease 40ms;
-}
-.detail-console-shell[data-detail-platform="sw1"] .detail-joycon-r {
-  transform: translate3d(0, -56px, 0);
-  transition: transform 0.42s cubic-bezier(0.22, 1.22, 0.36, 1) 110ms, opacity 0.22s ease 110ms;
-}
-
-/* Modal Switch 2: Joy-Con 2 grips snap horizontally inward magnetically */
-.detail-console-shell[data-detail-platform="sw2"] .detail-joycon-l {
-  transform: translate3d(-34px, 0, 0) scale(0.95);
-  transition: transform 0.3s cubic-bezier(0.16, 1.28, 0.3, 1) 40ms, opacity 0.18s ease 40ms;
-}
-.detail-console-shell[data-detail-platform="sw2"] .detail-joycon-r {
-  transform: translate3d(34px, 0, 0) scale(0.95);
-  transition: transform 0.3s cubic-bezier(0.16, 1.28, 0.3, 1) 40ms, opacity 0.18s ease 40ms;
+/* Modal Switch 1: float above -> slide down -> click-hit */
+@keyframes nx-sw1-modal-l {
+  0%   { opacity: 0; transform: translate3d(-18px, -74px, 0) rotate(-7deg) scale(0.92); }
+  28%  { opacity: 1; transform: translate3d(-5px, -52px, 0) rotate(-2.5deg) scale(0.99); }
+  48%  { opacity: 1; transform: translate3d(0, -34px, 0) rotate(0deg) scale(1); }
+  78%  { opacity: 1; transform: translate3d(0, 6px, 0) rotate(0deg) scaleY(0.965) scaleX(1.03); }
+  90%  { opacity: 1; transform: translate3d(0, -2px, 0) rotate(0deg) scaleY(1.01) scaleX(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
 }
 
-/* Modal Dual: SW1 left slide + SW2 right snap */
-.detail-console-shell[data-detail-platform="dual"] .detail-joycon-l {
-  transform: translate3d(0, -56px, 0);
-  transition: transform 0.4s cubic-bezier(0.22, 1.22, 0.36, 1) 40ms, opacity 0.22s ease 40ms;
-}
-.detail-console-shell[data-detail-platform="dual"] .detail-joycon-r {
-  transform: translate3d(34px, 0, 0) scale(0.95);
-  transition: transform 0.3s cubic-bezier(0.16, 1.28, 0.3, 1) 70ms, opacity 0.18s ease 70ms;
+@keyframes nx-sw1-modal-r {
+  0%   { opacity: 0; transform: translate3d(18px, -74px, 0) rotate(7deg) scale(0.92); }
+  28%  { opacity: 1; transform: translate3d(5px, -52px, 0) rotate(2.5deg) scale(0.99); }
+  48%  { opacity: 1; transform: translate3d(0, -34px, 0) rotate(0deg) scale(1); }
+  78%  { opacity: 1; transform: translate3d(0, 6px, 0) rotate(0deg) scaleY(0.965) scaleX(1.03); }
+  90%  { opacity: 1; transform: translate3d(0, -2px, 0) rotate(0deg) scaleY(1.01) scaleX(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
 }
 
-.detail-console-shell.is-attached .detail-joycon {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+/* Modal Switch 2: float out -> magnetic pull -> snap-hit */
+@keyframes nx-sw2-modal-l {
+  0%   { opacity: 0; transform: translate3d(-66px, 12px, 0) rotate(-6deg) scale(0.9); }
+  35%  { opacity: 1; transform: translate3d(-40px, -4px, 0) rotate(-2.8deg) scale(0.99); }
+  55%  { opacity: 1; transform: translate3d(-28px, -1px, 0) rotate(-1deg) scale(1); }
+  75%  { opacity: 1; transform: translate3d(5px, 0, 0) rotate(0deg) scaleX(0.92) scaleY(1.04); }
+  88%  { opacity: 1; transform: translate3d(-2px, 0, 0) rotate(0deg) scaleX(1.02) scaleY(0.99); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes nx-sw2-modal-r {
+  0%   { opacity: 0; transform: translate3d(66px, 12px, 0) rotate(6deg) scale(0.9); }
+  35%  { opacity: 1; transform: translate3d(40px, -4px, 0) rotate(2.8deg) scale(0.99); }
+  55%  { opacity: 1; transform: translate3d(28px, -1px, 0) rotate(1deg) scale(1); }
+  75%  { opacity: 1; transform: translate3d(-5px, 0, 0) rotate(0deg) scaleX(0.92) scaleY(1.04); }
+  88%  { opacity: 1; transform: translate3d(2px, 0, 0) rotate(0deg) scaleX(1.02) scaleY(0.99); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon-l {
+  animation: nx-sw1-modal-l 0.66s cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon-r {
+  animation: nx-sw1-modal-r 0.66s cubic-bezier(0.22, 1, 0.36, 1) 130ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon-l::after {
+  animation: nx-seam-flash 0.66s ease-out 40ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon-r::after {
+  animation: nx-seam-flash 0.66s ease-out 130ms forwards;
+}
+
+.detail-console-shell.is-attached[data-detail-platform="sw2"] .detail-joycon-l {
+  animation: nx-sw2-modal-l 0.62s cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="sw2"] .detail-joycon-r {
+  animation: nx-sw2-modal-r 0.62s cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="sw2"] .detail-joycon::after {
+  animation: nx-seam-flash 0.62s ease-out 40ms forwards;
+}
+
+.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-l {
+  animation: nx-sw1-modal-l 0.66s cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-r {
+  animation: nx-sw2-modal-r 0.62s cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-l::after {
+  animation: nx-seam-flash 0.66s ease-out 40ms forwards;
+}
+.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-r::after {
+  animation: nx-seam-flash 0.62s ease-out 80ms forwards;
 }
 
 .modal-detail {

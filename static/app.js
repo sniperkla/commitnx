@@ -1460,7 +1460,6 @@ function renderGameGroupCard(grp) {
   const grpKey = (grp.title_id || grp.name).toUpperCase();
   return `
     <section class="game-group-card" data-game-tid="${esc(grp.title_id)}" data-card-game-key="${esc(grpKey)}" data-card-platform="${platTheme}">
-      <span class="card-hold-bar" aria-hidden="true"></span>
       ${renderCardJoyconsHtml(platTheme)}
       <div class="game-group-header">
         <div class="game-group-title">
@@ -1473,7 +1472,7 @@ function renderGameGroupCard(grp) {
           <span class="pill pill-cat">${totalUpdates} recent</span>
         </div>
         <div class="game-group-actions">
-          <button type="button" class="btn btn-sm btn-ghost deep-dive-cue" data-deep-dive-game="${esc(grpKey)}" title="Hold card or click to deep dive"><span>Deep dive</span>${ICO.chevRight}</button>
+          <button type="button" class="btn btn-sm btn-ghost deep-dive-cue" data-deep-dive-game="${esc(grpKey)}" title="Open deep dive"><span>Deep dive</span>${ICO.chevRight}</button>
           ${
             hasTid
               ? `<button type="button" class="btn btn-sm btn-soft" data-ai-summary="${esc(grp.title_id)}" title="Analyze dm/games/${esc(grp.title_id.toUpperCase())} with your BYOK AI">${ICO.spark}<span>AI Summary</span></button>`
@@ -1781,7 +1780,6 @@ function renderNewsCard(c) {
 
   return `
     <article class="news-card ${c.is_read ? "" : "unread"}" data-card-sha="${esc(c.sha)}" data-card-platform="${platTheme}">
-      <span class="card-hold-bar" aria-hidden="true"></span>
       ${renderCardJoyconsHtml(platTheme)}
       <div class="card-top">
         <div class="pill-row">
@@ -1811,7 +1809,7 @@ function renderNewsCard(c) {
           Technical details (${totalFiles} file${totalFiles === 1 ? "" : "s"})
         </button>
         <div class="card-actions-right">
-          <button type="button" class="btn-link deep-dive-cue" data-deep-dive-sha="${esc(c.sha)}" title="Hold card or click to deep dive"><span>Hold to dive</span>${ICO.chevRight}</button>
+          <button type="button" class="btn-link deep-dive-cue" data-deep-dive-sha="${esc(c.sha)}" title="Open deep dive"><span>Deep dive</span>${ICO.chevRight}</button>
           <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer"><span>GitHub</span>${ICO.ext}</a>
           ${readBtn}
         </div>
@@ -3555,66 +3553,18 @@ function initCardHoldDeepDive() {
   const closeBtn = $("closeCardDetailBtn");
   if (!main || !modal) return;
 
-  let holdTimer = 0;
-  let holdCard = null;
-  let startX = 0;
-  let startY = 0;
-  let didOpenFromHold = false;
-  const HOLD_MS = 420;
-  const MOVE_TOLERANCE = 8;
-
-  const cancelHold = () => {
-    if (holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = 0;
-    }
-    if (holdCard) {
-      holdCard.classList.remove("is-holding");
-      holdCard = null;
-    }
-  };
-
-  main.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+  main.addEventListener("click", (e) => {
     if (e.target.closest("button, a, input, select, textarea, label, pre")) return;
+    const sel = window.getSelection ? String(window.getSelection()) : "";
+    if (sel.trim()) return;
     const card = e.target.closest(".news-card[data-card-sha], .game-group-card[data-card-game-key]");
     if (!card) return;
-    cancelHold();
-    holdCard = card;
-    startX = e.clientX;
-    startY = e.clientY;
-    didOpenFromHold = false;
-    card.classList.add("is-holding");
-    holdTimer = setTimeout(() => {
-      const targetCard = holdCard;
-      cancelHold();
-      if (!targetCard) return;
-      didOpenFromHold = true;
-      if (targetCard.dataset.cardSha) {
-        openCommitDetailModal(targetCard.dataset.cardSha);
-      } else if (targetCard.dataset.cardGameKey) {
-        openGameDetailModal(targetCard.dataset.cardGameKey);
-      }
-    }, HOLD_MS);
+    if (card.dataset.cardSha) {
+      openCommitDetailModal(card.dataset.cardSha);
+    } else if (card.dataset.cardGameKey) {
+      openGameDetailModal(card.dataset.cardGameKey);
+    }
   });
-
-  main.addEventListener("pointermove", (e) => {
-    if (!holdCard) return;
-    if (Math.hypot(e.clientX - startX, e.clientY - startY) > MOVE_TOLERANCE) {
-      cancelHold();
-    }
-  }, { passive: true });
-
-  main.addEventListener("pointerup", cancelHold, { passive: true });
-  main.addEventListener("pointercancel", cancelHold, { passive: true });
-  main.addEventListener("scroll", cancelHold, { passive: true });
-  main.addEventListener("click", (e) => {
-    if (didOpenFromHold) {
-      didOpenFromHold = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
 
   if (closeBtn) closeBtn.addEventListener("click", closeCardDetailModal);
   modal.addEventListener("click", (e) => {
