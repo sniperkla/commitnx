@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NXNative News</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=1" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=27" />
+  <link rel="stylesheet" href="/styles.css?v=28" />
 </head>
 <body>
   <!-- Top Neon Scroll Progress Hairline -->
@@ -360,10 +360,56 @@
     <!-- Minimal Header -->
     <header class="header">
       <div class="brand">
-        <div class="brand-logo" aria-hidden="true">NX</div>
-        <div>
-          <h1>NXNative News</h1>
-          <p class="brand-sub" id="syncStatusText">Checking updates…</p>
+        <div class="brand-logo" aria-hidden="true">
+          <svg class="brand-mark-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="nxBrandBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#111827"/>
+                <stop offset="55%" stop-color="#0f172a"/>
+                <stop offset="100%" stop-color="#1e1b4b"/>
+              </linearGradient>
+              <linearGradient id="nxBrandRim" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.75"/>
+                <stop offset="50%" stop-color="#a78bfa" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#ff5a5f" stop-opacity="0.75"/>
+              </linearGradient>
+              <linearGradient id="nxBrandL" x1="9" y1="10" x2="21" y2="38" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="100%" stop-color="#0071e3"/>
+              </linearGradient>
+              <linearGradient id="nxBrandR" x1="27" y1="10" x2="39" y2="38" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ff5a5f"/>
+                <stop offset="100%" stop-color="#8b5cf6"/>
+              </linearGradient>
+              <linearGradient id="nxBrandShine" x1="8" y1="4" x2="34" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#nxBrandBg)" stroke="url(#nxBrandRim)" stroke-width="1.4"/>
+            <path d="M15 3.5H33C39.35 3.5 44.5 8.65 44.5 15V20C34 15.5 18 15 3.5 22V15C3.5 8.65 8.65 3.5 15 3.5Z" fill="url(#nxBrandShine)"/>
+            <!-- Left NX1/NX2 Cyan Rail -->
+            <path d="M21 11.5H16.5C12.91 11.5 10 14.41 10 18V30C10 33.59 12.91 36.5 16.5 36.5H21V11.5Z" fill="url(#nxBrandL)"/>
+            <circle cx="15.8" cy="19.5" r="2.7" fill="#0b1120"/>
+            <circle cx="15.8" cy="19.5" r="1.15" fill="#67e8f9"/>
+            <!-- Center Native Spark Bridge -->
+            <path d="M22.8 18.5L25.2 29.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+            <circle cx="24" cy="14" r="1.3" fill="#67e8f9"/>
+            <circle cx="24" cy="34" r="1.3" fill="#fca5a5"/>
+            <!-- Right NX2 Coral-Violet Rail -->
+            <path d="M27 11.5H31.5C35.09 11.5 38 14.41 38 18V30C38 33.59 35.09 36.5 31.5 36.5H27V11.5Z" fill="url(#nxBrandR)"/>
+            <circle cx="32.2" cy="28.5" r="2.7" fill="#0b1120"/>
+            <circle cx="32.2" cy="28.5" r="1.15" fill="#fda4af"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>NXNative <span class="brand-accent">News</span></h1>
+          </div>
+          <p class="brand-sub">
+            <span class="brand-live-dot" aria-hidden="true"></span>
+            <span id="syncStatusText">Checking updates…</span>
+          </p>
         </div>
       </div>
 
@@ -667,6 +713,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=30"></script>
+  <script src="/app.js?v=31"></script>
 </body>
 </html>

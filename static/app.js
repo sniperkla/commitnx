@@ -422,6 +422,7 @@ function renderAll() {
   renderFilterStrip();
   renderMainContent();
   renderParallaxCovers();
+  requestAnimationFrame(refreshScrollMetrics);
 }
 
 function renderHero() {
@@ -1612,6 +1613,18 @@ function goToPage(p) {
 }
 
 function wireEvents() {
+  const plxCovers = $("nxPlxCovers");
+  if (plxCovers) {
+    plxCovers.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-bg-focus-game]");
+      if (!btn) return;
+      state.selectedGame = btn.dataset.bgFocusGame;
+      state.page = 1;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
   // Single delegated handler for all cards, pills, pagination, and buttons
   $("mainContent").addEventListener("click", (e) => {
     const target = e.target.closest("button");
@@ -2109,25 +2122,34 @@ function collectRandomParallaxGames(platform, limit = 5) {
   return shuffleArray(pool).slice(0, limit);
 }
 
+function isMobilePerfMode() {
+  return Boolean(
+    window.matchMedia &&
+      window.matchMedia("(max-width: 768px), (hover: none) and (pointer: coarse)").matches
+  );
+}
+
 function renderParallaxCoverList(games, isS2) {
   const cls = isS2 ? "nx-cover-s2" : "nx-cover-s1";
   const tag = isS2 ? "NX2" : "NX1";
   return games
     .map(
       (g, idx) => `
-      <div class="nx-cover-card ${cls} nx-cv-slot-${idx}">
-        <div class="nx-cover-header"><span>${tag}</span><span class="nx-cover-dot"></span></div>
-        <div class="nx-cover-art-wrap">
-          <img src="${gameIconUrl(g.name, g.title_id)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.nx-cover-card').style.display='none'" />
+      <button type="button" class="nx-cover-card ${cls} nx-cv-slot-${idx}" data-bg-focus-game="${esc(g.name)}" title="Filter updates for ${esc(g.name)}">
+        <div class="nx-cover-inner">
+          <div class="nx-cover-header"><span>${tag}</span><span class="nx-cover-shop-tag">Filter ↗</span></div>
+          <div class="nx-cover-art-wrap">
+            <img src="${gameIconUrl(g.name, g.title_id)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.nx-cover-card').style.display='none'" />
+          </div>
+          <div class="nx-cover-label">${esc(g.name)}</div>
         </div>
-        <div class="nx-cover-label">${esc(g.name)}</div>
-      </div>`
+      </button>`
     )
     .join("");
 }
 
 function renderParallaxCovers() {
-  if (_bgCoversState.finalized) return;
+  if (_bgCoversState.finalized || isMobilePerfMode()) return;
   const s1El = $("nxCoversS1");
   const s2El = $("nxCoversS2");
   if (!s1El || !s2El) return;
@@ -2153,6 +2175,11 @@ function renderParallaxCovers() {
   s2El.innerHTML = renderParallaxCoverList(s2Games, true);
 }
 
+let _cachedDocH = 1;
+function refreshScrollMetrics() {
+  _cachedDocH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+}
+
 function initParallaxBg() {
   const bg = $("nxParallaxBg");
   const prog = $("nxScrollProgress");
@@ -2166,14 +2193,15 @@ function initParallaxBg() {
   let curMx = 0;
   let curMy = 0;
 
+  refreshScrollMetrics();
+
   const apply = () => {
     rafId = 0;
-    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const pct = Math.max(0, Math.min(1, targetScroll / docH));
+    const pct = Math.max(0, Math.min(1, targetScroll / _cachedDocH));
     if (prog) {
       prog.style.setProperty("--nx-progress", pct.toFixed(4));
     }
-    if (bg && !reduced) {
+    if (bg && !reduced && !isMobilePerfMode()) {
       const clamped = Math.min(targetScroll, 2200) + Math.max(0, targetScroll - 2200) * 0.14;
       const bounded = Math.min(clamped, 3000);
       curMx += (targetMx - curMx) * 0.14;
@@ -2200,9 +2228,16 @@ function initParallaxBg() {
     },
     { passive: true }
   );
-  window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener(
+    "resize",
+    () => {
+      refreshScrollMetrics();
+      schedule();
+    },
+    { passive: true }
+  );
 
-  if (!reduced && window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+  if (!reduced && !isMobilePerfMode() && window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
     window.addEventListener(
       "pointermove",
       (e) => {
