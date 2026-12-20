@@ -1621,7 +1621,7 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  align-items: start;
+  align-items: stretch;
 }
 
 #mainContent[data-view-mode="grid"] .news-card {
@@ -1682,21 +1682,41 @@ body {
   margin-bottom: 0;
   padding: 12px 13px;
   border-radius: 13px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-header {
-  gap: 8px;
-  margin-bottom: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-title {
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 #mainContent[data-view-mode="grid"] .game-ico-lg {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-title h3 {
   font-size: 14px;
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-title .pill {
+  flex-shrink: 0;
 }
 
 #mainContent[data-view-mode="grid"] .game-group-actions {
@@ -1708,16 +1728,51 @@ body {
   font-size: 11px;
 }
 
+#mainContent[data-view-mode="grid"] .game-group-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-list:first-child > .game-update-item:only-child {
+  flex: 1;
+}
+
 #mainContent[data-view-mode="grid"] .game-update-item {
-  padding: 8px 9px;
+  padding: 9px 10px;
   gap: 8px;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-item > div {
+  min-width: 0;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-item > a.btn-link {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 #mainContent[data-view-mode="grid"] .game-update-item strong {
   font-size: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 #mainContent[data-view-mode="grid"] .game-update-item p {
+  font-size: 11.5px;
+}
+
+#mainContent[data-view-mode="grid"] .game-more-btn {
+  margin-top: 8px;
+  padding: 5px 9px;
   font-size: 11.5px;
 }
 

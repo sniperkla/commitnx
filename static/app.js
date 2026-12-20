@@ -1239,8 +1239,9 @@ function openSettingsModal(focusSection = "") {
 function renderGameGroupCard(grp) {
   const tracked = isGameTracked(grp.name, grp.title_id);
   const totalUpdates = grp.commits.length;
-  const visible = grp.commits.slice(0, GAME_CARD_VISIBLE_UPDATES);
-  const extra = grp.commits.slice(GAME_CARD_VISIBLE_UPDATES, 25);
+  const visibleLimit = state.viewMode === "grid" ? 1 : GAME_CARD_VISIBLE_UPDATES;
+  const visible = grp.commits.slice(0, visibleLimit);
+  const extra = grp.commits.slice(visibleLimit, 25);
   const extraCount = extra.length;
   const hasTid = /^[0-9A-Fa-f]{16}$/.test(grp.title_id || "");
   const tidUp = hasTid ? grp.title_id.toUpperCase() : "";
@@ -1745,8 +1746,9 @@ function wireEvents() {
             target.textContent = "0 commits";
             return;
           }
-          const visible = list.slice(0, GAME_CARD_VISIBLE_UPDATES);
-          const extra = list.slice(GAME_CARD_VISIBLE_UPDATES);
+          const visibleLimit = state.viewMode === "grid" ? 1 : GAME_CARD_VISIBLE_UPDATES;
+          const visible = list.slice(0, visibleLimit);
+          const extra = list.slice(visibleLimit);
           body.innerHTML = `
             <ul class="game-update-list">
               ${visible.map(renderGameUpdateRow).join("")}
@@ -1943,7 +1945,7 @@ function wireEvents() {
           localStorage.setItem("nx_view_mode", nextMode);
         } catch (_) {}
         syncFilterControls();
-        syncReadMoreButtons($("mainContent"));
+        renderMainContent();
         requestAnimationFrame(refreshScrollMetrics);
       });
     });
