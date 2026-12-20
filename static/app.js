@@ -1618,10 +1618,8 @@ function wireEvents() {
     plxCovers.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-bg-focus-game]");
       if (!btn) return;
-      state.selectedGame = btn.dataset.bgFocusGame;
-      state.page = 1;
-      renderAll();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const q = encodeURIComponent(btn.dataset.bgFocusGame || "");
+      window.open(`https://www.nintendo.com/us/search/#q=${q}&p=1&cat=gme&sort=df`, "_blank", "noopener,noreferrer");
     });
   }
 
@@ -2135,9 +2133,9 @@ function renderParallaxCoverList(games, isS2) {
   return games
     .map(
       (g, idx) => `
-      <button type="button" class="nx-cover-card ${cls} nx-cv-slot-${idx}" data-bg-focus-game="${esc(g.name)}" title="Filter updates for ${esc(g.name)}">
+      <button type="button" class="nx-cover-card ${cls} nx-cv-slot-${idx}" data-bg-focus-game="${esc(g.name)}" title="View ${esc(g.name)} on Nintendo eShop">
         <div class="nx-cover-inner">
-          <div class="nx-cover-header"><span>${tag}</span><span class="nx-cover-shop-tag">Filter ↗</span></div>
+          <div class="nx-cover-header"><span>${tag}</span><span class="nx-cover-shop-tag">eShop ↗</span></div>
           <div class="nx-cover-art-wrap">
             <img src="${gameIconUrl(g.name, g.title_id)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.nx-cover-card').style.display='none'" />
           </div>
