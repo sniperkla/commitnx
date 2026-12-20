@@ -3283,11 +3283,12 @@ function initCustomSelects(root = document) {
   root.querySelectorAll("select").forEach(enhanceSelect);
 }
 
-/* Procedural Web Audio Joy-Con SFX: Switch 1 Rail Slide-Click & Switch 2 Magnetic Snap */
+/* Commercial-Style Web Audio Joy-Con SFX: Switch 1 Snap-Clack & Switch 2 Magnetic Slam */
 const _sfxState = {
   enabled: true,
   ctx: null,
   noiseBuf: null,
+  bus: null,
   unlocked: false,
   hoverTimers: [],
   modalTimers: [],
@@ -3319,7 +3320,7 @@ function _getNoiseBuffer(ctx) {
   if (_sfxState.noiseBuf && _sfxState.noiseBuf.sampleRate === ctx.sampleRate) {
     return _sfxState.noiseBuf;
   }
-  const len = Math.floor(ctx.sampleRate * 0.25);
+  const len = Math.floor(ctx.sampleRate * 0.2);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) {
@@ -3329,180 +3330,210 @@ function _getNoiseBuffer(ctx) {
   return buf;
 }
 
-function _playSw1RailSlide(ctx, vol = 1) {
-  const now = ctx.currentTime;
+function _createRoomImpulse(ctx) {
+  const sr = ctx.sampleRate;
+  const dur = 0.115;
+  const len = Math.floor(sr * dur);
+  const ir = ctx.createBuffer(2, len, sr);
+  const earlyMs = [6.5, 11.8, 17.5, 25.0, 34.0];
+  for (let ch = 0; ch < 2; ch++) {
+    const out = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const env = Math.exp(-t * 34);
+      const raw = (Math.random() * 2 - 1) * env * 0.42;
+      lp = lp * 0.58 + raw * 0.42;
+      out[i] = lp;
+    }
+    for (let r = 0; r < earlyMs.length; r++) {
+      const jitter = ch === 0 ? 0 : 0.9;
+      const idx = Math.floor(((earlyMs[r] + jitter) / 1000) * sr);
+      if (idx > 0 && idx < len) {
+        const amp = (0.55 - r * 0.08) * (r % 2 === 0 ? 1 : -1);
+        out[idx] += amp;
+        if (idx + 1 < len) out[idx + 1] += amp * 0.45;
+      }
+    }
+  }
+  return ir;
+}
+
+function _createSoftClipCurve() {
+  const n = 512;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * 1.55);
+  }
+  return curve;
+}
+
+function _getSfxBus(ctx) {
+  if (_sfxState.bus && _sfxState.bus.ctx === ctx) {
+    return _sfxState.bus;
+  }
+  const dry = ctx.createGain();
+  dry.gain.value = 1.0;
+
+  const wetIn = ctx.createGain();
+  wetIn.gain.value = 1.0;
+  const convolver = ctx.createConvolver();
+  convolver.buffer = _createRoomImpulse(ctx);
+  const wetLp = ctx.createBiquadFilter();
+  wetLp.type = "lowpass";
+  wetLp.frequency.value = 4200;
+  const wetOut = ctx.createGain();
+  wetOut.gain.value = 0.24;
+
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16;
+  comp.knee.value = 9;
+  comp.ratio.value = 8.5;
+  comp.attack.value = 0.0015;
+  comp.release.value = 0.065;
+
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = _createSoftClipCurve();
+  shaper.oversample = "2x";
+
+  const out = ctx.createGain();
+  out.gain.value = 0.88;
+
+  dry.connect(comp);
+  wetIn.connect(convolver);
+  convolver.connect(wetLp);
+  wetLp.connect(wetOut);
+  wetOut.connect(comp);
+
+  comp.connect(shaper);
+  shaper.connect(out);
+  out.connect(ctx.destination);
+
+  _sfxState.bus = { ctx, dry, wet: wetIn };
+  return _sfxState.bus;
+}
+
+function _triggerFilteredBurst(ctx, dest, noiseBuf, startAt, durSec, filterType, freq, q, peakGain, endGain = 0.0008) {
   const src = ctx.createBufferSource();
-  src.buffer = _getNoiseBuffer(ctx);
-  const bp = ctx.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.Q.setValueAtTime(3.2, now);
-  bp.frequency.setValueAtTime(2200, now);
-  bp.frequency.exponentialRampToValueAtTime(3700, now + 0.14);
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(0.032 * vol, now + 0.045);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
-  src.connect(bp);
-  bp.connect(gain);
-  gain.connect(ctx.destination);
-  src.start(now);
-  src.stop(now + 0.16);
+  src.buffer = noiseBuf;
+  const offset = Math.random() * Math.max(0.01, noiseBuf.duration - durSec - 0.01);
+  const filt = ctx.createBiquadFilter();
+  filt.type = filterType;
+  filt.frequency.setValueAtTime(freq, startAt);
+  if (q != null) filt.Q.setValueAtTime(q, startAt);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, startAt);
+  g.gain.linearRampToValueAtTime(peakGain, startAt + 0.0008);
+  g.gain.exponentialRampToValueAtTime(endGain, startAt + durSec);
+  src.connect(filt);
+  filt.connect(g);
+  g.connect(dest);
+  src.start(startAt, offset, durSec + 0.006);
+  src.stop(startAt + durSec + 0.008);
 }
 
-function _playSw1Click(ctx, vol = 1) {
-  const now = ctx.currentTime;
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0.32 * vol, now);
-  master.connect(ctx.destination);
+/* Switch 1 Commercial Sound: tight dry pre-tick -> +48ms compressed finger-snap + clap + hollow cavity lock */
+function _playSw1CommercialClick(ctx, vol = 1) {
+  const bus = _getSfxBus(ctx);
+  const noiseBuf = _getNoiseBuffer(ctx);
+  const t0 = ctx.currentTime + 0.004;
 
-  // 1) Crisp mechanical plastic transient
-  const n1 = ctx.createBufferSource();
-  n1.buffer = _getNoiseBuffer(ctx);
-  const bp1 = ctx.createBiquadFilter();
-  bp1.type = "bandpass";
-  bp1.frequency.setValueAtTime(3200, now);
-  bp1.Q.setValueAtTime(2.2, now);
-  const ng1 = ctx.createGain();
-  ng1.gain.setValueAtTime(0.75, now);
-  ng1.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
-  n1.connect(bp1);
-  bp1.connect(ng1);
-  ng1.connect(master);
-  n1.start(now);
-  n1.stop(now + 0.02);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.95 * vol, t0);
+  out.connect(bus.dry);
 
-  // 2) Iconic bright Switch 1 snap body
-  const osc1 = ctx.createOscillator();
-  osc1.type = "triangle";
-  osc1.frequency.setValueAtTime(2700, now);
-  osc1.frequency.exponentialRampToValueAtTime(1280, now + 0.024);
-  const og1 = ctx.createGain();
-  og1.gain.setValueAtTime(0.55, now);
-  og1.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-  osc1.connect(og1);
-  og1.connect(master);
-  osc1.start(now);
-  osc1.stop(now + 0.032);
+  const wetSend = ctx.createGain();
+  wetSend.gain.setValueAtTime(1.05 * vol, t0);
+  wetSend.connect(bus.wet);
 
-  // 3) Tight hollow ABS latch cavity knock
-  const osc2 = ctx.createOscillator();
-  osc2.type = "sine";
-  osc2.frequency.setValueAtTime(960, now);
-  osc2.frequency.exponentialRampToValueAtTime(480, now + 0.032);
-  const og2 = ctx.createGain();
-  og2.gain.setValueAtTime(0.45, now);
-  og2.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
-  osc2.connect(og2);
-  og2.connect(master);
-  osc2.start(now);
-  osc2.stop(now + 0.04);
+  // Beat 1 (t0): crisp dry rail-catch pre-tick ("tk")
+  _triggerFilteredBurst(ctx, out, noiseBuf, t0, 0.009, "bandpass", 1750, 3.8, 0.24);
+  _triggerFilteredBurst(ctx, out, noiseBuf, t0, 0.007, "highpass", 3400, 0.9, 0.14);
 
-  // 4) Signature secondary micro-latch lock tick (+24ms)
-  const t2 = now + 0.024;
-  const n2 = ctx.createBufferSource();
-  n2.buffer = _getNoiseBuffer(ctx);
-  const hp2 = ctx.createBiquadFilter();
-  hp2.type = "highpass";
-  hp2.frequency.setValueAtTime(3400, t2);
-  const ng2 = ctx.createGain();
-  ng2.gain.setValueAtTime(0.42, t2);
-  ng2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.011);
-  n2.connect(hp2);
-  hp2.connect(ng2);
-  ng2.connect(master);
-  n2.start(t2);
-  n2.stop(t2 + 0.015);
+  // Beat 2 (t0 + 48ms): iconic Switch 1 commercial SNAP-CLACK!
+  const t1 = t0 + 0.048;
 
-  const osc3 = ctx.createOscillator();
-  osc3.type = "triangle";
-  osc3.frequency.setValueAtTime(3850, t2);
-  osc3.frequency.exponentialRampToValueAtTime(2150, t2 + 0.016);
-  const og3 = ctx.createGain();
-  og3.gain.setValueAtTime(0.32, t2);
-  og3.gain.exponentialRampToValueAtTime(0.001, t2 + 0.02);
-  osc3.connect(og3);
-  og3.connect(master);
-  osc3.start(t2);
-  osc3.stop(t2 + 0.024);
+  // Multi-tap micro-flam transient (organic finger-snap + palm clap attack)
+  const flam = [
+    { dt: 0.0000, freq: 2350, q: 1.55, dur: 0.011, gain: 0.95 },
+    { dt: 0.0021, freq: 2750, q: 1.85, dur: 0.013, gain: 0.88 },
+    { dt: 0.0046, freq: 2150, q: 1.40, dur: 0.016, gain: 0.72 },
+    { dt: 0.0072, freq: 3900, q: 1.20, dur: 0.012, gain: 0.46 },
+  ];
+  for (const tap of flam) {
+    _triggerFilteredBurst(ctx, out, noiseBuf, t1 + tap.dt, tap.dur, "bandpass", tap.freq, tap.q, tap.gain);
+    _triggerFilteredBurst(ctx, wetSend, noiseBuf, t1 + tap.dt, tap.dur, "bandpass", tap.freq, tap.q, tap.gain * 0.85);
+  }
+
+  // Modal hollow finger-snap / ABS plastic cavity resonances (excited by 2ms impulse — no synth pitch sweep)
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1, 0.022, "bandpass", 2420, 8.5, 1.15);
+  _triggerFilteredBurst(ctx, wetSend, noiseBuf, t1, 0.022, "bandpass", 2420, 8.5, 0.95);
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1, 0.024, "bandpass", 1260, 6.2, 0.78);
+  _triggerFilteredBurst(ctx, wetSend, noiseBuf, t1, 0.024, "bandpass", 1260, 6.2, 0.62);
+
+  // Crisp upper snap crack (4.8 kHz air)
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1 + 0.001, 0.010, "highpass", 4600, 0.7, 0.48);
+
+  // Short dry physical body punch so it has weight on laptop/phone speakers
+  const body = ctx.createOscillator();
+  body.type = "sine";
+  body.frequency.setValueAtTime(380, t1);
+  body.frequency.exponentialRampToValueAtTime(165, t1 + 0.014);
+  const bg = ctx.createGain();
+  bg.gain.setValueAtTime(0.32, t1);
+  bg.gain.exponentialRampToValueAtTime(0.0008, t1 + 0.018);
+  body.connect(bg);
+  bg.connect(out);
+  body.start(t1);
+  body.stop(t1 + 0.022);
 }
 
-function _playSw2MagneticPull(ctx, vol = 1) {
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(140, now);
-  osc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
-  const og = ctx.createGain();
-  og.gain.setValueAtTime(0.0001, now);
-  og.gain.linearRampToValueAtTime(0.055 * vol, now + 0.095);
-  og.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-  osc.connect(og);
-  og.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.14);
-}
+/* Switch 2 Commercial Sound: tight heavy neodymium magnetic slam + dense matte-chassis clack */
+function _playSw2CommercialSnap(ctx, vol = 1) {
+  const bus = _getSfxBus(ctx);
+  const noiseBuf = _getNoiseBuffer(ctx);
+  const t0 = ctx.currentTime + 0.004;
 
-function _playSw2MagneticSnap(ctx, vol = 1) {
-  const now = ctx.currentTime;
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0.36 * vol, now);
-  master.connect(ctx.destination);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(1.0 * vol, t0);
+  out.connect(bus.dry);
 
-  // 1) Deep solid neodymium magnetic thump
+  const wetSend = ctx.createGain();
+  wetSend.gain.setValueAtTime(0.7 * vol, t0);
+  wetSend.connect(bus.wet);
+
+  // Subtle magnetic pre-contact tick 18ms before slam
+  _triggerFilteredBurst(ctx, out, noiseBuf, t0, 0.006, "bandpass", 1150, 2.8, 0.14);
+
+  // Main magnetic slam dead-on impact (+18ms)
+  const t1 = t0 + 0.018;
+
+  // 1) Dense neodymium + solid chassis body thump
   const sub = ctx.createOscillator();
   sub.type = "sine";
-  sub.frequency.setValueAtTime(170, now);
-  sub.frequency.exponentialRampToValueAtTime(56, now + 0.065);
+  sub.frequency.setValueAtTime(148, t1);
+  sub.frequency.exponentialRampToValueAtTime(48, t1 + 0.036);
   const sg = ctx.createGain();
-  sg.gain.setValueAtTime(0.88, now);
-  sg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  sg.gain.setValueAtTime(0.85, t1);
+  sg.gain.exponentialRampToValueAtTime(0.0008, t1 + 0.048);
   sub.connect(sg);
-  sg.connect(master);
-  sub.start(now);
-  sub.stop(now + 0.085);
+  sg.connect(out);
+  sub.start(t1);
+  sub.stop(t1 + 0.054);
 
-  // 2) Punchy magnetic-plate contact clack
-  const n1 = ctx.createBufferSource();
-  n1.buffer = _getNoiseBuffer(ctx);
-  const bp = ctx.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.frequency.setValueAtTime(1950, now);
-  bp.Q.setValueAtTime(1.7, now);
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.8, now);
-  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
-  n1.connect(bp);
-  bp.connect(ng);
-  ng.connect(master);
-  n1.start(now);
-  n1.stop(now + 0.026);
+  // 2) Dense matte-plastic + metal plate impact knock (lower/heavier than Sw1)
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1, 0.018, "bandpass", 520, 3.2, 0.72);
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1, 0.014, "bandpass", 1580, 2.2, 0.92);
+  _triggerFilteredBurst(ctx, wetSend, noiseBuf, t1, 0.015, "bandpass", 1580, 2.2, 0.78);
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1 + 0.0028, 0.013, "bandpass", 2850, 1.9, 0.68);
+  _triggerFilteredBurst(ctx, wetSend, noiseBuf, t1 + 0.0028, 0.013, "bandpass", 2850, 1.9, 0.55);
 
-  // 3) Crisp metallic snap transient
-  const clack = ctx.createOscillator();
-  clack.type = "triangle";
-  clack.frequency.setValueAtTime(2850, now);
-  clack.frequency.exponentialRampToValueAtTime(1320, now + 0.019);
-  const cg = ctx.createGain();
-  cg.gain.setValueAtTime(0.42, now);
-  cg.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
-  clack.connect(cg);
-  cg.connect(master);
-  clack.start(now);
-  clack.stop(now + 0.028);
+  // 3) Tight high-frequency magnetic rail crack
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1, 0.008, "highpass", 4200, 0.8, 0.36);
 
-  // 4) Subtle modern harmonic lock shimmer
-  const shim = ctx.createOscillator();
-  shim.type = "sine";
-  shim.frequency.setValueAtTime(1320, now + 0.006);
-  shim.frequency.exponentialRampToValueAtTime(1760, now + 0.075);
-  const shg = ctx.createGain();
-  shg.gain.setValueAtTime(0.0001, now);
-  shg.gain.linearRampToValueAtTime(0.11, now + 0.012);
-  shg.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
-  shim.connect(shg);
-  shg.connect(master);
-  shim.start(now);
-  shim.stop(now + 0.1);
+  // 4) Micro-seat lock tick (+16ms after slam)
+  _triggerFilteredBurst(ctx, out, noiseBuf, t1 + 0.016, 0.008, "bandpass", 3550, 3.4, 0.28);
 }
 
 function cancelHoverSfx() {
@@ -3522,7 +3553,7 @@ function playJoyconAttachSfx(platTheme, mode = "hover") {
   const ctx = _getSfxCtx(isModal);
   if (!ctx || (!isModal && ctx.state !== "running")) return;
 
-  const vol = isModal ? 1.0 : 0.78;
+  const vol = isModal ? 1.0 : 0.82;
   const bucket = isModal ? _sfxState.modalTimers : _sfxState.hoverTimers;
   if (isModal) cancelModalSfx();
   else cancelHoverSfx();
@@ -3534,27 +3565,22 @@ function playJoyconAttachSfx(platTheme, mode = "hover") {
       if (!_sfxState.enabled) return;
       const c = _getSfxCtx(isModal);
       if (c && c.state === "running") fn(c);
-    }, ms);
+    }, Math.max(0, ms));
     bucket.push(id);
   };
 
+  // Align Beat 2 of Sw1 (+48ms) and main slam of Sw2 (+18ms) dead-on CSS impact frames
   if (platTheme === "sw1") {
-    const slideMs = isModal ? 200 : 155;
-    const hitMs = isModal ? 415 : 345;
-    sched(slideMs, (c) => _playSw1RailSlide(c, vol));
-    sched(hitMs, (c) => _playSw1Click(c, vol));
+    const hitMs = isModal ? 419 : 345;
+    sched(hitMs - 48, (c) => _playSw1CommercialClick(c, vol));
   } else if (platTheme === "sw2") {
-    const pullMs = isModal ? 220 : 170;
-    const hitMs = isModal ? 378 : 308;
-    sched(pullMs, (c) => _playSw2MagneticPull(c, vol));
-    sched(hitMs, (c) => _playSw2MagneticSnap(c, vol));
+    const hitMs = isModal ? 380 : 308;
+    sched(hitMs - 18, (c) => _playSw2CommercialSnap(c, vol));
   } else if (platTheme === "dual") {
-    const sw2PullMs = isModal ? 220 : 170;
-    const sw2HitMs = isModal ? 378 : 308;
-    const sw1HitMs = isModal ? 418 : 345;
-    sched(sw2PullMs, (c) => _playSw2MagneticPull(c, vol * 0.85));
-    sched(sw2HitMs, (c) => _playSw2MagneticSnap(c, vol * 0.92));
-    sched(sw1HitMs, (c) => _playSw1Click(c, vol * 0.85));
+    const sw2HitMs = isModal ? 380 : 308;
+    const sw1HitMs = isModal ? 419 : 345;
+    sched(sw2HitMs - 18, (c) => _playSw2CommercialSnap(c, vol * 0.9));
+    sched(sw1HitMs - 48, (c) => _playSw1CommercialClick(c, vol * 0.88));
   }
 }
 
@@ -3577,8 +3603,8 @@ function setSfxMode(enabled, playPreview = false) {
   if (_sfxState.enabled && playPreview) {
     const ctx = _getSfxCtx(true);
     if (ctx) {
-      if (ctx.state === "running") _playSw1Click(ctx, 0.85);
-      else ctx.resume().then(() => _playSw1Click(ctx, 0.85)).catch(() => {});
+      if (ctx.state === "running") _playSw1CommercialClick(ctx, 0.9);
+      else ctx.resume().then(() => _playSw1CommercialClick(ctx, 0.9)).catch(() => {});
     }
   }
 }
