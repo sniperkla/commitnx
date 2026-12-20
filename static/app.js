@@ -195,7 +195,7 @@ async function loadGamesRegistry() {
   try {
     const data = await apiGet("/api/games");
     state.knownGames = data.games || [];
-    if (!$("gamePicker").classList.contains("hidden")) {
+    if (!$("myGamesModal").classList.contains("hidden")) {
       renderPickerResults();
     }
   } catch (_) {}
@@ -479,6 +479,7 @@ function renderTrackedPills() {
   container.querySelectorAll("[data-focus-watch]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.selectedGame = btn.dataset.focusWatch;
+      $("myGamesModal").classList.add("hidden");
       switchTab("all");
     });
   });
@@ -532,8 +533,8 @@ function renderPickerResults() {
         const res = await apiPost("/api/watchlist", { label: $("pickerInput").value.trim(), title_id: "" });
         if (res.ok) {
           $("pickerInput").value = "";
-          $("gamePicker").classList.add("hidden");
-          loadFeed();
+          await loadFeed();
+          renderPickerResults();
         }
       });
     }
@@ -566,8 +567,8 @@ function renderPickerResults() {
       });
       if (res.ok) {
         $("pickerInput").value = "";
-        $("gamePicker").classList.add("hidden");
-        loadFeed();
+        await loadFeed();
+        renderPickerResults();
       }
     });
   });
@@ -575,12 +576,18 @@ function renderPickerResults() {
 
 function renderTabCounts() {
   const badge = $("watchlistTabCount");
+  const iconBadge = $("myGamesIconBadge");
   const hits = state.digest && state.digest.watchlist_hits ? state.digest.watchlist_hits.length : 0;
   if (hits > 0) {
     badge.textContent = String(hits);
     badge.classList.remove("hidden");
+    if (iconBadge) {
+      iconBadge.textContent = String(hits);
+      iconBadge.classList.remove("hidden");
+    }
   } else {
     badge.classList.add("hidden");
+    if (iconBadge) iconBadge.classList.add("hidden");
   }
 }
 
@@ -1179,10 +1186,11 @@ function switchTab(tabName) {
   renderAll();
 }
 
-function openPicker() {
-  $("gamePicker").classList.remove("hidden");
-  $("pickerInput").focus();
+function openMyGamesModal() {
+  $("myGamesModal").classList.remove("hidden");
+  renderTrackedPills();
   renderPickerResults();
+  $("pickerInput").focus();
 }
 
 function goToPage(p) {
@@ -1199,7 +1207,7 @@ function wireEvents() {
     if (!target) return;
 
     if (target.id === "emptyAddGameBtn") {
-      requireLoginOrRun(openPicker);
+      requireLoginOrRun(openMyGamesModal);
       return;
     }
     if (target.dataset.page && !target.disabled) {
@@ -1343,7 +1351,7 @@ function wireEvents() {
     if (state.auth.authenticated) {
       await apiPost("/api/auth/logout", {});
       state.auth = { authenticated: false, username: "", role: "", csrf_token: "" };
-      $("gamePicker").classList.add("hidden");
+      $("myGamesModal").classList.add("hidden");
       loadFeed();
     } else {
       openAuthModal("login");
@@ -1483,17 +1491,14 @@ function wireEvents() {
     renderMainContent();
   });
 
-  $("openPickerBtn").addEventListener("click", () => {
-    requireLoginOrRun(() => {
-      if ($("gamePicker").classList.contains("hidden")) {
-        openPicker();
-      } else {
-        $("gamePicker").classList.add("hidden");
-      }
-    });
+  $("myGamesBtn").addEventListener("click", () => {
+    requireLoginOrRun(openMyGamesModal);
   });
 
-  $("closePickerBtn").addEventListener("click", () => $("gamePicker").classList.add("hidden"));
+  $("closeMyGamesBtn").addEventListener("click", () => $("myGamesModal").classList.add("hidden"));
+  $("myGamesModal").addEventListener("click", (e) => {
+    if (e.target === $("myGamesModal")) $("myGamesModal").classList.add("hidden");
+  });
   $("pickerInput").addEventListener("input", renderPickerResults);
 
   $("pickerPlatformPills").querySelectorAll(".mini-pill").forEach((pill) => {

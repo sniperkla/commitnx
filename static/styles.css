@@ -134,6 +134,7 @@ body {
 .btn-sm { padding: 6px 11px; font-size: 12px; }
 
 .btn-icon {
+  position: relative;
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);
@@ -144,6 +145,29 @@ body {
   cursor: pointer;
   display: grid;
   place-items: center;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.btn-icon:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.icon-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .btn-icon-sm {
@@ -259,31 +283,6 @@ body {
   gap: 10px;
 }
 
-/* My Games Bar */
-.my-games-bar {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  margin-bottom: 18px;
-  box-shadow: var(--shadow);
-}
-
-.my-games-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.my-games-title {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .section-label {
   font-size: 14px;
   font-weight: 700;
@@ -295,9 +294,8 @@ body {
 }
 
 .game-picker {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
 }
 
 .picker-row {
@@ -390,7 +388,6 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
 }
 
 .tracked-pills:empty {
