@@ -4067,7 +4067,39 @@ textarea {
   transform: rotate(45deg);
 }
 
+/* Joy-Con Sound Effects Toggle Button */
+.sfx-toggle-btn .sfx-ico-on,
+.sfx-toggle-btn .sfx-ico-off {
+  position: absolute;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sfx-toggle-btn[aria-pressed="true"] .sfx-ico-on {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sfx-toggle-btn[aria-pressed="true"] .sfx-ico-off {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.sfx-toggle-btn[aria-pressed="false"] .sfx-ico-on {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.sfx-toggle-btn[aria-pressed="false"] .sfx-ico-off {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sfx-toggle-btn[aria-pressed="true"] {
+  color: var(--text);
+}
+
 @media (max-width: 680px) {
+  .page.is-chrome-collapsed #sfxToggleBtn,
   .page.is-chrome-collapsed #xmasToggleBtn,
   .page.is-chrome-collapsed .xmas-lights,
   .page.is-chrome-collapsed .xmas-hat-svg {

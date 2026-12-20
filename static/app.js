@@ -3283,6 +3283,359 @@ function initCustomSelects(root = document) {
   root.querySelectorAll("select").forEach(enhanceSelect);
 }
 
+/* Procedural Web Audio Joy-Con SFX: Switch 1 Rail Slide-Click & Switch 2 Magnetic Snap */
+const _sfxState = {
+  enabled: true,
+  ctx: null,
+  noiseBuf: null,
+  unlocked: false,
+  hoverTimers: [],
+  modalTimers: [],
+  hoverCard: null,
+  lastHoverAt: 0,
+};
+
+function _getSfxCtx(allowCreate = false) {
+  if (!_sfxState.ctx) {
+    if (!allowCreate) return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      _sfxState.ctx = new AudioCtx();
+    } catch (_) {
+      return null;
+    }
+  }
+  if (_sfxState.ctx.state === "suspended" && allowCreate) {
+    _sfxState.ctx.resume().catch(() => {});
+  }
+  if (_sfxState.ctx.state === "running") {
+    _sfxState.unlocked = true;
+  }
+  return _sfxState.ctx;
+}
+
+function _getNoiseBuffer(ctx) {
+  if (_sfxState.noiseBuf && _sfxState.noiseBuf.sampleRate === ctx.sampleRate) {
+    return _sfxState.noiseBuf;
+  }
+  const len = Math.floor(ctx.sampleRate * 0.25);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  _sfxState.noiseBuf = buf;
+  return buf;
+}
+
+function _playSw1RailSlide(ctx, vol = 1) {
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = _getNoiseBuffer(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.setValueAtTime(3.2, now);
+  bp.frequency.setValueAtTime(2200, now);
+  bp.frequency.exponentialRampToValueAtTime(3700, now + 0.14);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(0.032 * vol, now + 0.045);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+  src.connect(bp);
+  bp.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + 0.16);
+}
+
+function _playSw1Click(ctx, vol = 1) {
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.32 * vol, now);
+  master.connect(ctx.destination);
+
+  // 1) Crisp mechanical plastic transient
+  const n1 = ctx.createBufferSource();
+  n1.buffer = _getNoiseBuffer(ctx);
+  const bp1 = ctx.createBiquadFilter();
+  bp1.type = "bandpass";
+  bp1.frequency.setValueAtTime(3200, now);
+  bp1.Q.setValueAtTime(2.2, now);
+  const ng1 = ctx.createGain();
+  ng1.gain.setValueAtTime(0.75, now);
+  ng1.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+  n1.connect(bp1);
+  bp1.connect(ng1);
+  ng1.connect(master);
+  n1.start(now);
+  n1.stop(now + 0.02);
+
+  // 2) Iconic bright Switch 1 snap body
+  const osc1 = ctx.createOscillator();
+  osc1.type = "triangle";
+  osc1.frequency.setValueAtTime(2700, now);
+  osc1.frequency.exponentialRampToValueAtTime(1280, now + 0.024);
+  const og1 = ctx.createGain();
+  og1.gain.setValueAtTime(0.55, now);
+  og1.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+  osc1.connect(og1);
+  og1.connect(master);
+  osc1.start(now);
+  osc1.stop(now + 0.032);
+
+  // 3) Tight hollow ABS latch cavity knock
+  const osc2 = ctx.createOscillator();
+  osc2.type = "sine";
+  osc2.frequency.setValueAtTime(960, now);
+  osc2.frequency.exponentialRampToValueAtTime(480, now + 0.032);
+  const og2 = ctx.createGain();
+  og2.gain.setValueAtTime(0.45, now);
+  og2.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+  osc2.connect(og2);
+  og2.connect(master);
+  osc2.start(now);
+  osc2.stop(now + 0.04);
+
+  // 4) Signature secondary micro-latch lock tick (+24ms)
+  const t2 = now + 0.024;
+  const n2 = ctx.createBufferSource();
+  n2.buffer = _getNoiseBuffer(ctx);
+  const hp2 = ctx.createBiquadFilter();
+  hp2.type = "highpass";
+  hp2.frequency.setValueAtTime(3400, t2);
+  const ng2 = ctx.createGain();
+  ng2.gain.setValueAtTime(0.42, t2);
+  ng2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.011);
+  n2.connect(hp2);
+  hp2.connect(ng2);
+  ng2.connect(master);
+  n2.start(t2);
+  n2.stop(t2 + 0.015);
+
+  const osc3 = ctx.createOscillator();
+  osc3.type = "triangle";
+  osc3.frequency.setValueAtTime(3850, t2);
+  osc3.frequency.exponentialRampToValueAtTime(2150, t2 + 0.016);
+  const og3 = ctx.createGain();
+  og3.gain.setValueAtTime(0.32, t2);
+  og3.gain.exponentialRampToValueAtTime(0.001, t2 + 0.02);
+  osc3.connect(og3);
+  og3.connect(master);
+  osc3.start(t2);
+  osc3.stop(t2 + 0.024);
+}
+
+function _playSw2MagneticPull(ctx, vol = 1) {
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(140, now);
+  osc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(0.0001, now);
+  og.gain.linearRampToValueAtTime(0.055 * vol, now + 0.095);
+  og.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+  osc.connect(og);
+  og.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.14);
+}
+
+function _playSw2MagneticSnap(ctx, vol = 1) {
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.36 * vol, now);
+  master.connect(ctx.destination);
+
+  // 1) Deep solid neodymium magnetic thump
+  const sub = ctx.createOscillator();
+  sub.type = "sine";
+  sub.frequency.setValueAtTime(170, now);
+  sub.frequency.exponentialRampToValueAtTime(56, now + 0.065);
+  const sg = ctx.createGain();
+  sg.gain.setValueAtTime(0.88, now);
+  sg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  sub.connect(sg);
+  sg.connect(master);
+  sub.start(now);
+  sub.stop(now + 0.085);
+
+  // 2) Punchy magnetic-plate contact clack
+  const n1 = ctx.createBufferSource();
+  n1.buffer = _getNoiseBuffer(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(1950, now);
+  bp.Q.setValueAtTime(1.7, now);
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.8, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+  n1.connect(bp);
+  bp.connect(ng);
+  ng.connect(master);
+  n1.start(now);
+  n1.stop(now + 0.026);
+
+  // 3) Crisp metallic snap transient
+  const clack = ctx.createOscillator();
+  clack.type = "triangle";
+  clack.frequency.setValueAtTime(2850, now);
+  clack.frequency.exponentialRampToValueAtTime(1320, now + 0.019);
+  const cg = ctx.createGain();
+  cg.gain.setValueAtTime(0.42, now);
+  cg.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+  clack.connect(cg);
+  cg.connect(master);
+  clack.start(now);
+  clack.stop(now + 0.028);
+
+  // 4) Subtle modern harmonic lock shimmer
+  const shim = ctx.createOscillator();
+  shim.type = "sine";
+  shim.frequency.setValueAtTime(1320, now + 0.006);
+  shim.frequency.exponentialRampToValueAtTime(1760, now + 0.075);
+  const shg = ctx.createGain();
+  shg.gain.setValueAtTime(0.0001, now);
+  shg.gain.linearRampToValueAtTime(0.11, now + 0.012);
+  shg.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+  shim.connect(shg);
+  shg.connect(master);
+  shim.start(now);
+  shim.stop(now + 0.1);
+}
+
+function cancelHoverSfx() {
+  for (const id of _sfxState.hoverTimers) clearTimeout(id);
+  _sfxState.hoverTimers.length = 0;
+}
+
+function cancelModalSfx() {
+  for (const id of _sfxState.modalTimers) clearTimeout(id);
+  _sfxState.modalTimers.length = 0;
+}
+
+function playJoyconAttachSfx(platTheme, mode = "hover") {
+  if (!_sfxState.enabled) return;
+  if (platTheme !== "sw1" && platTheme !== "sw2" && platTheme !== "dual") return;
+  const isModal = mode === "modal";
+  const ctx = _getSfxCtx(isModal);
+  if (!ctx || (!isModal && ctx.state !== "running")) return;
+
+  const vol = isModal ? 1.0 : 0.78;
+  const bucket = isModal ? _sfxState.modalTimers : _sfxState.hoverTimers;
+  if (isModal) cancelModalSfx();
+  else cancelHoverSfx();
+
+  const sched = (ms, fn) => {
+    const id = setTimeout(() => {
+      const idx = bucket.indexOf(id);
+      if (idx !== -1) bucket.splice(idx, 1);
+      if (!_sfxState.enabled) return;
+      const c = _getSfxCtx(isModal);
+      if (c && c.state === "running") fn(c);
+    }, ms);
+    bucket.push(id);
+  };
+
+  if (platTheme === "sw1") {
+    const slideMs = isModal ? 200 : 155;
+    const hitMs = isModal ? 415 : 345;
+    sched(slideMs, (c) => _playSw1RailSlide(c, vol));
+    sched(hitMs, (c) => _playSw1Click(c, vol));
+  } else if (platTheme === "sw2") {
+    const pullMs = isModal ? 220 : 170;
+    const hitMs = isModal ? 378 : 308;
+    sched(pullMs, (c) => _playSw2MagneticPull(c, vol));
+    sched(hitMs, (c) => _playSw2MagneticSnap(c, vol));
+  } else if (platTheme === "dual") {
+    const sw2PullMs = isModal ? 220 : 170;
+    const sw2HitMs = isModal ? 378 : 308;
+    const sw1HitMs = isModal ? 418 : 345;
+    sched(sw2PullMs, (c) => _playSw2MagneticPull(c, vol * 0.85));
+    sched(sw2HitMs, (c) => _playSw2MagneticSnap(c, vol * 0.92));
+    sched(sw1HitMs, (c) => _playSw1Click(c, vol * 0.85));
+  }
+}
+
+function setSfxMode(enabled, playPreview = false) {
+  _sfxState.enabled = Boolean(enabled);
+  try {
+    localStorage.setItem("nx_sfx_mode", _sfxState.enabled ? "1" : "0");
+  } catch (_) {}
+  if (!_sfxState.enabled) {
+    cancelHoverSfx();
+    cancelModalSfx();
+  }
+  const btn = $("sfxToggleBtn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(_sfxState.enabled));
+    const label = _sfxState.enabled ? "Sound effects on (click to mute)" : "Sound effects muted (click to enable)";
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+  if (_sfxState.enabled && playPreview) {
+    const ctx = _getSfxCtx(true);
+    if (ctx) {
+      if (ctx.state === "running") _playSw1Click(ctx, 0.85);
+      else ctx.resume().then(() => _playSw1Click(ctx, 0.85)).catch(() => {});
+    }
+  }
+}
+
+function initSfx() {
+  let enabled = true;
+  try {
+    const saved = localStorage.getItem("nx_sfx_mode");
+    if (saved === "0") enabled = false;
+  } catch (_) {}
+  setSfxMode(enabled, false);
+
+  const unlockAudio = () => {
+    if (!_sfxState.enabled) return;
+    const ctx = _getSfxCtx(true);
+    if (ctx && ctx.state === "running") {
+      window.removeEventListener("pointerdown", unlockAudio, true);
+      window.removeEventListener("keydown", unlockAudio, true);
+    }
+  };
+  window.addEventListener("pointerdown", unlockAudio, { capture: true, passive: true });
+  window.addEventListener("keydown", unlockAudio, { capture: true, passive: true });
+
+  const btn = $("sfxToggleBtn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      setSfxMode(!_sfxState.enabled, true);
+    });
+  }
+
+  const main = $("mainContent");
+  const finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+  if (main) {
+    main.addEventListener("pointerover", (e) => {
+      if (!_sfxState.enabled) return;
+      if (finePointer && !finePointer.matches) return;
+      const card = e.target.closest(".news-card[data-card-platform], .game-group-card[data-card-platform]");
+      if (!card || card === _sfxState.hoverCard) return;
+      _sfxState.hoverCard = card;
+      const now = performance.now();
+      if (now - _sfxState.lastHoverAt < 160) return;
+      _sfxState.lastHoverAt = now;
+      const plat = card.dataset.cardPlatform;
+      if (plat === "sw1" || plat === "sw2" || plat === "dual") {
+        playJoyconAttachSfx(plat, "hover");
+      }
+    });
+    main.addEventListener("pointerout", (e) => {
+      const card = e.target.closest(".news-card[data-card-platform], .game-group-card[data-card-platform]");
+      if (!card || card !== _sfxState.hoverCard) return;
+      if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+      _sfxState.hoverCard = null;
+      cancelHoverSfx();
+    });
+  }
+}
+
 let _detailAttachRaf = 0;
 
 function _syncDetailModalJoycons(platTheme) {
@@ -3297,6 +3650,7 @@ function _syncDetailModalJoycons(platTheme) {
     cancelAnimationFrame(_detailAttachRaf);
     _detailAttachRaf = 0;
   }
+  cancelModalSfx();
   shell.classList.remove("is-attached");
   shell.dataset.detailPlatform = theme;
   const pair = getJoyconPair(theme);
@@ -3307,6 +3661,7 @@ function _syncDetailModalJoycons(platTheme) {
     _detailAttachRaf = requestAnimationFrame(() => {
       _detailAttachRaf = 0;
       shell.classList.add("is-attached");
+      playJoyconAttachSfx(theme, "modal");
     });
   }
 }
@@ -3316,6 +3671,7 @@ function closeCardDetailModal() {
     cancelAnimationFrame(_detailAttachRaf);
     _detailAttachRaf = 0;
   }
+  cancelModalSfx();
   const shell = $("cardDetailShell");
   if (shell) shell.classList.remove("is-attached");
   const modal = $("cardDetailModal");
@@ -3666,6 +4022,7 @@ function initCardHoldDeepDive() {
 
 (async function init() {
   initThemeToggle();
+  initSfx();
   initChristmasVibe();
   initCustomSelects();
   initCardHoldDeepDive();
