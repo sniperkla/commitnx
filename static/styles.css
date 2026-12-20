@@ -4778,43 +4778,123 @@ textarea {
   opacity: 1;
 }
 
-/* Deep Dive Modal with Pre-Attached Side Joy-Cons */
+/* Deep Dive Modal with Full-Height Physical Console Joy-Cons */
 .detail-console-shell {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   width: 100%;
-  max-width: 756px;
+  max-width: 900px;
   animation: nx-detail-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .detail-joycon {
   position: relative;
-  width: 38px;
-  height: 152px;
+  width: clamp(72px, 10.5vw, 108px);
+  align-self: stretch;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   pointer-events: none;
   z-index: 2;
   opacity: 1;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.34);
 }
 
 .detail-joycon:empty {
   display: none;
 }
 
-.detail-joycon svg {
-  width: 100%;
-  height: 100%;
-  display: block;
+.detail-joycon::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 5px;
+  border-radius: 3px;
+  pointer-events: none;
 }
 
 .detail-joycon-l {
+  border-radius: 44px 0 0 44px;
   margin-right: -1px;
 }
 
+.detail-joycon-l::after {
+  right: 1px;
+}
+
 .detail-joycon-r {
+  border-radius: 0 44px 44px 0;
   margin-left: -1px;
+}
+
+.detail-joycon-r::after {
+  left: 1px;
+}
+
+.detail-joycon svg {
+  width: 100%;
+  height: min(100%, 340px);
+  max-height: 92%;
+  display: block;
+}
+
+/* Switch 1 Physical Neon Blue / Neon Red Joy-Cons */
+.detail-console-shell[data-detail-platform="sw1"] .detail-joycon-l {
+  background: linear-gradient(155deg, #1ccaf5 0%, #0ab9e6 52%, #0696bc 100%);
+  border: 1.5px solid #0684a8;
+  border-right: none;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.28), inset -6px 0 12px rgba(0, 0, 0, 0.2), 0 20px 50px rgba(0, 0, 0, 0.34);
+}
+
+.detail-console-shell[data-detail-platform="sw1"] .detail-joycon-r {
+  background: linear-gradient(205deg, #ff5644 0%, #ff3c28 52%, #d82412 100%);
+  border: 1.5px solid #b91e0f;
+  border-left: none;
+  box-shadow: inset -2px 2px 0 rgba(255, 255, 255, 0.24), inset 6px 0 12px rgba(0, 0, 0, 0.2), 0 20px 50px rgba(0, 0, 0, 0.34);
+}
+
+.detail-console-shell[data-detail-platform="sw1"] .detail-joycon::after {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  background: linear-gradient(180deg, #222734 0%, #141720 50%, #222734 100%);
+  border-radius: 2px;
+}
+
+/* Switch 2 Physical Matte Charcoal Joy-Cons with Cyan & Coral Magnetic Rails */
+.detail-console-shell[data-detail-platform="sw2"] .detail-joycon,
+.detail-console-shell[data-detail-platform="dual"] .detail-joycon {
+  background: linear-gradient(160deg, #29303e 0%, #1d222c 54%, #151821 100%);
+  border: 1.5px solid #3c465a;
+}
+
+.detail-console-shell[data-detail-platform="sw2"] .detail-joycon-l,
+.detail-console-shell[data-detail-platform="dual"] .detail-joycon-l {
+  border-right: none;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.08), inset -8px 0 14px rgba(0, 210, 255, 0.12), 0 20px 50px rgba(0, 0, 0, 0.42);
+}
+
+.detail-console-shell[data-detail-platform="sw2"] .detail-joycon-r,
+.detail-console-shell[data-detail-platform="dual"] .detail-joycon-r {
+  border-left: none;
+  box-shadow: inset -2px 2px 0 rgba(255, 255, 255, 0.08), inset 8px 0 14px rgba(255, 77, 109, 0.12), 0 20px 50px rgba(0, 0, 0, 0.42);
+}
+
+.detail-console-shell[data-detail-platform="sw2"] .detail-joycon-l::after,
+.detail-console-shell[data-detail-platform="dual"] .detail-joycon-l::after {
+  background: linear-gradient(180deg, #22d3ee 0%, #00c4f0 100%);
+  box-shadow: 0 0 10px rgba(0, 210, 255, 0.45);
+}
+
+.detail-console-shell[data-detail-platform="sw2"] .detail-joycon-r::after,
+.detail-console-shell[data-detail-platform="dual"] .detail-joycon-r::after {
+  background: linear-gradient(180deg, #ff5e7a 0%, #ff3b5c 100%);
+  box-shadow: 0 0 10px rgba(255, 77, 109, 0.45);
 }
 
 .modal-detail {
@@ -4826,6 +4906,24 @@ textarea {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.detail-console-shell[data-detail-platform="sw1"] .modal-detail,
+.detail-console-shell[data-detail-platform="sw2"] .modal-detail,
+.detail-console-shell[data-detail-platform="dual"] .modal-detail {
+  border-radius: 6px;
+}
+
+@media (max-width: 860px) {
+  .detail-joycon {
+    width: clamp(50px, 8.5vw, 72px);
+  }
+  .detail-joycon-l {
+    border-radius: 30px 0 0 30px;
+  }
+  .detail-joycon-r {
+    border-radius: 0 30px 30px 0;
+  }
 }
 
 @media (max-width: 760px) {
@@ -4840,10 +4938,6 @@ textarea {
   }
   .card-joycon {
     display: none;
-  }
-  .detail-joycon {
-    width: 24px;
-    height: 100px;
   }
 }
 
@@ -4863,6 +4957,11 @@ textarea {
 @media (max-width: 540px) {
   .detail-joycon {
     display: none;
+  }
+  .detail-console-shell[data-detail-platform="sw1"] .modal-detail,
+  .detail-console-shell[data-detail-platform="sw2"] .modal-detail,
+  .detail-console-shell[data-detail-platform="dual"] .modal-detail {
+    border-radius: 16px;
   }
 }
 

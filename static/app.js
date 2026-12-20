@@ -1716,9 +1716,22 @@ const JOYCON_SVG = {
   sw2R: '<svg viewBox="0 0 28 112" fill="none" aria-hidden="true"><path d="M2 2H13C20.8 2 26 7.8 26 15.5V96.5C26 104.2 20.8 110 13 110H2V2Z" fill="#202530" stroke="#3A4356" stroke-width="1.3"/><rect x="1.6" y="6" width="3.6" height="100" rx="1.4" fill="#FF4D6D"/><rect x="2.6" y="22" width="1.6" height="12" rx="0.8" fill="#240C12"/><rect x="2.6" y="78" width="1.6" height="12" rx="0.8" fill="#240C12"/><path d="M8 14H13.5M10.75 11.25V16.75" stroke="#7D889E" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.5" cy="28" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="15.5" cy="40" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="9.7" cy="34" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="21.3" cy="34" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="15.5" cy="61" r="7" fill="#FF4D6D"/><circle cx="15.5" cy="61" r="5.4" fill="#131720"/><circle cx="15.5" cy="61" r="3.1" fill="#262D3B"/><circle cx="11.8" cy="78.5" r="2.9" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><rect x="9.3" y="85.5" width="5" height="5" rx="1.2" fill="#10131B" stroke="#525D73" stroke-width="0.9"/></svg>',
 };
 
+const DETAIL_JOYCON_SVG = {
+  sw1L: '<svg viewBox="0 0 88 260" preserveAspectRatio="xMidYMid meet" fill="none" aria-hidden="true"><rect x="50" y="20" width="17" height="5" rx="2.5" fill="#122430"/><circle cx="42" cy="74" r="20" fill="#181C24" stroke="#0A7B9B" stroke-width="3"/><circle cx="42" cy="74" r="13" fill="#252C3A"/><circle cx="42" cy="74" r="8" fill="#1C212C"/><circle cx="42" cy="132" r="7.5" fill="#181C24"/><circle cx="42" cy="168" r="7.5" fill="#181C24"/><circle cx="24" cy="150" r="7.5" fill="#181C24"/><circle cx="60" cy="150" r="7.5" fill="#181C24"/><rect x="47" y="198" width="15" height="15" rx="3" fill="#181C24"/><circle cx="54.5" cy="205.5" r="3.8" fill="#3B4354"/></svg>',
+  sw1R: '<svg viewBox="0 0 88 260" preserveAspectRatio="xMidYMid meet" fill="none" aria-hidden="true"><path d="M21 22.5H38M29.5 14V31" stroke="#2D1210" stroke-width="4.8" stroke-linecap="round"/><circle cx="46" cy="58" r="7.5" fill="#181C24"/><circle cx="46" cy="94" r="7.5" fill="#181C24"/><circle cx="28" cy="76" r="7.5" fill="#181C24"/><circle cx="64" cy="76" r="7.5" fill="#181C24"/><circle cx="46" cy="148" r="20" fill="#181C24" stroke="#A62012" stroke-width="3"/><circle cx="46" cy="148" r="13" fill="#252C3A"/><circle cx="46" cy="148" r="8" fill="#1C212C"/><circle cx="33" cy="204" r="9" fill="#181C24" stroke="#942014" stroke-width="2.4"/><circle cx="33" cy="204" r="4.2" fill="#495264"/></svg>',
+  sw2L: '<svg viewBox="0 0 88 260" preserveAspectRatio="xMidYMid meet" fill="none" aria-hidden="true"><rect x="48" y="20" width="17" height="4.8" rx="2.4" fill="#7D889E"/><circle cx="41" cy="74" r="22" fill="#00D2FF" opacity="0.92"/><circle cx="41" cy="74" r="17.5" fill="#131720"/><circle cx="41" cy="74" r="11" fill="#232A38"/><circle cx="41" cy="134" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="41" cy="170" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="23" cy="152" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="59" cy="152" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><rect x="46" y="200" width="15" height="15" rx="3" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="53.5" cy="207.5" r="3.4" fill="#3A4356"/></svg>',
+  sw2R: '<svg viewBox="0 0 88 260" preserveAspectRatio="xMidYMid meet" fill="none" aria-hidden="true"><path d="M22 22.5H39M30.5 14V31" stroke="#7D889E" stroke-width="4.5" stroke-linecap="round"/><circle cx="47" cy="58" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="47" cy="94" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="29" cy="76" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="65" cy="76" r="7.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="47" cy="146" r="22" fill="#FF4D6D" opacity="0.92"/><circle cx="47" cy="146" r="17.5" fill="#131720"/><circle cx="47" cy="146" r="11" fill="#232A38"/><circle cx="34" cy="196" r="8.5" fill="#10131B" stroke="#3A4356" stroke-width="2"/><circle cx="34" cy="196" r="3.5" fill="#495264"/><rect x="26.5" y="216" width="15" height="15" rx="3.2" fill="#10131B" stroke="#525D73" stroke-width="2"/></svg>',
+};
+
 function getJoyconPair(platTheme) {
   if (platTheme === "sw1") return { left: JOYCON_SVG.sw1L, right: JOYCON_SVG.sw1R };
   if (platTheme === "sw2" || platTheme === "dual") return { left: JOYCON_SVG.sw2L, right: JOYCON_SVG.sw2R };
+  return null;
+}
+
+function getDetailJoyconPair(platTheme) {
+  if (platTheme === "sw1") return { left: DETAIL_JOYCON_SVG.sw1L, right: DETAIL_JOYCON_SVG.sw1R };
+  if (platTheme === "sw2" || platTheme === "dual") return { left: DETAIL_JOYCON_SVG.sw2L, right: DETAIL_JOYCON_SVG.sw2R };
   return null;
 }
 
@@ -3798,7 +3811,7 @@ function _syncDetailModalJoycons(platTheme) {
   if (dialog) dialog.dataset.detailPlatform = theme;
   if (!shell) return;
   shell.dataset.detailPlatform = theme;
-  const pair = getJoyconPair(theme);
+  const pair = getDetailJoyconPair(theme);
   if (jcL) jcL.innerHTML = pair ? pair.left : "";
   if (jcR) jcR.innerHTML = pair ? pair.right : "";
 }
