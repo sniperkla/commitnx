@@ -3298,19 +3298,31 @@ const _sfxState = {
   lastHoverAt: 0,
 };
 
-function _getSfxCtx(allowCreate = false) {
+function _getSfxCtx(allowCreate = true) {
   if (!_sfxState.ctx) {
     if (!allowCreate) return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     try {
       _sfxState.ctx = new AudioCtx();
+      _sfxState.ctx.onstatechange = () => {
+        if (_sfxState.ctx && _sfxState.ctx.state === "running") {
+          _sfxState.unlocked = true;
+        }
+      };
     } catch (_) {
       return null;
     }
   }
   if (_sfxState.ctx.state === "suspended" && allowCreate) {
-    _sfxState.ctx.resume().catch(() => {});
+    _sfxState.ctx
+      .resume()
+      .then(() => {
+        if (_sfxState.ctx && _sfxState.ctx.state === "running") {
+          _sfxState.unlocked = true;
+        }
+      })
+      .catch(() => {});
   }
   if (_sfxState.ctx.state === "running") {
     _sfxState.unlocked = true;
@@ -3552,8 +3564,8 @@ function playJoyconAttachSfx(platTheme, mode = "hover") {
   if (!_sfxState.enabled) return;
   if (platTheme !== "sw1" && platTheme !== "sw2" && platTheme !== "dual") return;
   const isModal = mode === "modal";
-  const ctx = _getSfxCtx(isModal);
-  if (!ctx || (!isModal && ctx.state !== "running")) return;
+  const ctx = _getSfxCtx(true);
+  if (!ctx) return;
 
   const vol = isModal ? 1.0 : 0.82;
   const bucket = isModal ? _sfxState.modalTimers : _sfxState.hoverTimers;
@@ -3565,7 +3577,7 @@ function playJoyconAttachSfx(platTheme, mode = "hover") {
       const idx = bucket.indexOf(id);
       if (idx !== -1) bucket.splice(idx, 1);
       if (!_sfxState.enabled) return;
-      const c = _getSfxCtx(isModal);
+      const c = _getSfxCtx(true);
       if (c && c.state === "running") fn(c);
     }, Math.max(0, ms));
     bucket.push(id);
@@ -3619,16 +3631,49 @@ function initSfx() {
   } catch (_) {}
   setSfxMode(enabled, false);
 
+  // Eagerly attempt AudioContext init on load (works immediately when browser allows autoplay)
+  if (enabled) {
+    _getSfxCtx(true);
+  }
+
+  const UNLOCK_EVENTS = ["pointerdown", "mousedown", "click", "touchstart", "keydown"];
+  const detachUnlock = () => {
+    for (const ev of UNLOCK_EVENTS) {
+      window.removeEventListener(ev, unlockAudio, true);
+    }
+  };
+  const primeSilentBuffer = (ctx) => {
+    try {
+      const b = ctx.createBuffer(1, 1, 22050);
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch (_) {}
+  };
   const unlockAudio = () => {
     if (!_sfxState.enabled) return;
     const ctx = _getSfxCtx(true);
-    if (ctx && ctx.state === "running") {
-      window.removeEventListener("pointerdown", unlockAudio, true);
-      window.removeEventListener("keydown", unlockAudio, true);
+    if (!ctx) return;
+    if (ctx.state === "running") {
+      _sfxState.unlocked = true;
+      detachUnlock();
+      return;
     }
+    primeSilentBuffer(ctx);
+    ctx
+      .resume()
+      .then(() => {
+        if (ctx.state === "running") {
+          _sfxState.unlocked = true;
+          detachUnlock();
+        }
+      })
+      .catch(() => {});
   };
-  window.addEventListener("pointerdown", unlockAudio, { capture: true, passive: true });
-  window.addEventListener("keydown", unlockAudio, { capture: true, passive: true });
+  for (const ev of UNLOCK_EVENTS) {
+    window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+  }
 
   const btn = $("sfxToggleBtn");
   if (btn) {
