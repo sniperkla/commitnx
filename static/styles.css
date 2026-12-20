@@ -984,10 +984,10 @@ textarea {
 .page {
   position: relative;
   z-index: 2;
-  max-width: 1016px;
+  max-width: 1084px;
   height: 100dvh;
   margin: 0 auto;
-  padding: calc(16px + env(safe-area-inset-top)) 18px 0;
+  padding: calc(16px + env(safe-area-inset-top)) 52px 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1010,6 +1010,8 @@ textarea {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   contain: layout style;
+  margin-left: -52px;
+  margin-right: -52px;
   padding: 4px 52px calc(32px + env(safe-area-inset-bottom)) 52px;
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
@@ -4790,7 +4792,13 @@ textarea {
 }
 
 @media (max-width: 760px) {
+  .page {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
   #mainContent {
+    margin-left: 0;
+    margin-right: 0;
     padding: 2px 4px calc(32px + env(safe-area-inset-bottom)) 0;
   }
   .card-joycon {
@@ -4799,6 +4807,16 @@ textarea {
   .detail-joycon {
     width: 24px;
     height: 100px;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  #mainContent {
+    padding: 2px 0 calc(24px + env(safe-area-inset-bottom)) 0;
   }
 }
 
