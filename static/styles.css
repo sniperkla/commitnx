@@ -4691,7 +4691,55 @@ textarea {
   }
 }
 
-/* Deep Dive Modal with Seamless Float -> Hit -> Attach Joy-Cons */
+/* Hover auto-load progress bar (runs right after Joy-Con attach completes) */
+.card-hover-loader {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 5;
+  will-change: transform, opacity;
+}
+
+[data-card-platform="sw1"] > .card-hover-loader {
+  background: linear-gradient(90deg, #00d4ff 0%, #ff3c28 100%);
+}
+
+[data-card-platform="sw2"] > .card-hover-loader,
+[data-card-platform="dual"] > .card-hover-loader {
+  background: linear-gradient(90deg, #00e1ff 0%, #8b5cf6 52%, #ff4d6d 100%);
+}
+
+[data-card-platform="core"] > .card-hover-loader {
+  background: var(--blue);
+}
+
+@keyframes nx-hover-load {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.is-hover-loading > .card-hover-loader {
+  animation: nx-hover-load 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.is-hover-loading .deep-dive-cue {
+  opacity: 1;
+}
+
+/* Deep Dive Modal with Pre-Attached Side Joy-Cons */
 .detail-console-shell {
   position: relative;
   display: flex;
@@ -4699,6 +4747,7 @@ textarea {
   justify-content: center;
   width: 100%;
   max-width: 756px;
+  animation: nx-detail-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .detail-joycon {
@@ -4708,8 +4757,7 @@ textarea {
   flex-shrink: 0;
   pointer-events: none;
   z-index: 2;
-  opacity: 0;
-  will-change: transform, opacity;
+  opacity: 1;
 }
 
 .detail-joycon:empty {
@@ -4730,149 +4778,6 @@ textarea {
   margin-left: -1px;
 }
 
-/* Modal Switch 1: seamless float-align -> accelerating rail slide -> click-hit */
-@keyframes nx-sw1-modal-l {
-  0% {
-    opacity: 0;
-    transform: translate3d(-12px, -64px, 0) rotate(-4.5deg) scale(0.94);
-    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  }
-  32% {
-    opacity: 1;
-    transform: translate3d(0, -38px, 0) rotate(0deg) scale(1);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.45);
-  }
-  72% {
-    opacity: 1;
-    transform: translate3d(0, 5px, 0) rotate(0deg) scaleY(0.975) scaleX(1.02);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  88% {
-    opacity: 1;
-    transform: translate3d(0, -1.4px, 0) rotate(0deg) scaleY(1.006) scaleX(0.997);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-}
-
-@keyframes nx-sw1-modal-r {
-  0% {
-    opacity: 0;
-    transform: translate3d(12px, -64px, 0) rotate(4.5deg) scale(0.94);
-    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  }
-  32% {
-    opacity: 1;
-    transform: translate3d(0, -38px, 0) rotate(0deg) scale(1);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.45);
-  }
-  72% {
-    opacity: 1;
-    transform: translate3d(0, 5px, 0) rotate(0deg) scaleY(0.975) scaleX(1.02);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  88% {
-    opacity: 1;
-    transform: translate3d(0, -1.4px, 0) rotate(0deg) scaleY(1.006) scaleX(0.997);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-}
-
-/* Modal Switch 2: seamless float -> magnetic pull -> snap-hit */
-@keyframes nx-sw2-modal-l {
-  0% {
-    opacity: 0;
-    transform: translate3d(-54px, 6px, 0) rotate(-4deg) scale(0.94);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  38% {
-    opacity: 1;
-    transform: translate3d(-24px, -1.5px, 0) rotate(-1deg) scale(1);
-    animation-timing-function: cubic-bezier(0.65, 0, 0.95, 0.35);
-  }
-  70% {
-    opacity: 1;
-    transform: translate3d(4px, 0, 0) rotate(0deg) scaleX(0.94) scaleY(1.03);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  86% {
-    opacity: 1;
-    transform: translate3d(-1.4px, 0, 0) rotate(0deg) scaleX(1.015) scaleY(0.994);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-}
-
-@keyframes nx-sw2-modal-r {
-  0% {
-    opacity: 0;
-    transform: translate3d(54px, 6px, 0) rotate(4deg) scale(0.94);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  38% {
-    opacity: 1;
-    transform: translate3d(24px, -1.5px, 0) rotate(1deg) scale(1);
-    animation-timing-function: cubic-bezier(0.65, 0, 0.95, 0.35);
-  }
-  70% {
-    opacity: 1;
-    transform: translate3d(-4px, 0, 0) rotate(0deg) scaleX(0.94) scaleY(1.03);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  86% {
-    opacity: 1;
-    transform: translate3d(1.4px, 0, 0) rotate(0deg) scaleX(1.015) scaleY(0.994);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-}
-
-.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon-l {
-  animation: nx-sw1-modal-l 0.54s linear 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon-r {
-  animation: nx-sw1-modal-r 0.54s linear 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="sw1"] .detail-joycon::after {
-  animation: nx-seam-flash 0.54s ease-out 30ms both;
-}
-
-.detail-console-shell.is-attached[data-detail-platform="sw2"] .detail-joycon-l {
-  animation: nx-sw2-modal-l 0.5s linear 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="sw2"] .detail-joycon-r {
-  animation: nx-sw2-modal-r 0.5s linear 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="sw2"] .detail-joycon::after {
-  animation: nx-seam-flash 0.5s ease-out 30ms both;
-}
-
-.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-l {
-  animation: nx-sw1-modal-l 0.54s linear 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-r {
-  animation: nx-sw2-modal-r 0.5s linear 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-l::after {
-  animation: nx-seam-flash 0.54s ease-out 30ms both;
-}
-.detail-console-shell.is-attached[data-detail-platform="dual"] .detail-joycon-r::after {
-  animation: nx-seam-flash 0.5s ease-out 30ms both;
-}
-
 .modal-detail {
   position: relative;
   flex: 1 1 auto;
@@ -4882,7 +4787,6 @@ textarea {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: nx-detail-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 760px) {
@@ -5116,6 +5020,8 @@ textarea {
   .news-card::after,
   .game-group-card::before,
   .game-group-card::after,
+  .card-hover-loader,
+  .detail-console-shell,
   .modal-detail {
     transition: none !important;
     animation: none !important;

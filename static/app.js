@@ -1461,6 +1461,7 @@ function renderGameGroupCard(grp) {
   return `
     <section class="game-group-card" data-game-tid="${esc(grp.title_id)}" data-card-game-key="${esc(grpKey)}" data-card-platform="${platTheme}">
       ${renderCardJoyconsHtml(platTheme)}
+      <span class="card-hover-loader" aria-hidden="true"></span>
       <div class="game-group-header">
         <div class="game-group-title">
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
@@ -1781,6 +1782,7 @@ function renderNewsCard(c) {
   return `
     <article class="news-card ${c.is_read ? "" : "unread"}" data-card-sha="${esc(c.sha)}" data-card-platform="${platTheme}">
       ${renderCardJoyconsHtml(platTheme)}
+      <span class="card-hover-loader" aria-hidden="true"></span>
       <div class="card-top">
         <div class="pill-row">
           ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
@@ -3662,7 +3664,28 @@ function initSfx() {
   }
 }
 
-let _detailAttachRaf = 0;
+const _hoverAutoState = {
+  attachTimer: 0,
+  loadTimer: 0,
+  activeCard: null,
+  cooldownCard: null,
+  lastOpenedCard: null,
+};
+
+function cancelHoverAuto() {
+  if (_hoverAutoState.attachTimer) {
+    clearTimeout(_hoverAutoState.attachTimer);
+    _hoverAutoState.attachTimer = 0;
+  }
+  if (_hoverAutoState.loadTimer) {
+    clearTimeout(_hoverAutoState.loadTimer);
+    _hoverAutoState.loadTimer = 0;
+  }
+  if (_hoverAutoState.activeCard) {
+    _hoverAutoState.activeCard.classList.remove("is-hover-loading");
+    _hoverAutoState.activeCard = null;
+  }
+}
 
 function _syncDetailModalJoycons(platTheme) {
   const shell = $("cardDetailShell");
@@ -3672,34 +3695,15 @@ function _syncDetailModalJoycons(platTheme) {
   const theme = platTheme || "core";
   if (dialog) dialog.dataset.detailPlatform = theme;
   if (!shell) return;
-  if (_detailAttachRaf) {
-    cancelAnimationFrame(_detailAttachRaf);
-    _detailAttachRaf = 0;
-  }
-  cancelModalSfx();
-  shell.classList.remove("is-attached");
   shell.dataset.detailPlatform = theme;
   const pair = getJoyconPair(theme);
   if (jcL) jcL.innerHTML = pair ? pair.left : "";
   if (jcR) jcR.innerHTML = pair ? pair.right : "";
-  if (pair) {
-    void shell.offsetWidth;
-    _detailAttachRaf = requestAnimationFrame(() => {
-      _detailAttachRaf = 0;
-      shell.classList.add("is-attached");
-      playJoyconAttachSfx(theme, "modal");
-    });
-  }
 }
 
 function closeCardDetailModal() {
-  if (_detailAttachRaf) {
-    cancelAnimationFrame(_detailAttachRaf);
-    _detailAttachRaf = 0;
-  }
-  cancelModalSfx();
-  const shell = $("cardDetailShell");
-  if (shell) shell.classList.remove("is-attached");
+  cancelHoverAuto();
+  _hoverAutoState.cooldownCard = _hoverAutoState.lastOpenedCard;
   const modal = $("cardDetailModal");
   if (modal) modal.classList.add("hidden");
 }
@@ -3741,6 +3745,7 @@ function _platformTagLabel(platTheme) {
 }
 
 async function openCommitDetailModal(sha) {
+  cancelHoverAuto();
   const c = commitMap.get(sha);
   if (!c) return;
   const modal = $("cardDetailModal");
@@ -3863,6 +3868,7 @@ function _renderDetailUpdateRow(c) {
 }
 
 function openGameDetailModal(grpKey) {
+  cancelHoverAuto();
   const grp = gameGroupMap.get(grpKey);
   if (!grp) return;
   const modal = $("cardDetailModal");
@@ -3935,12 +3941,99 @@ function initCardHoldDeepDive() {
   const closeBtn = $("closeCardDetailBtn");
   if (!main || !modal) return;
 
+  const CARD_SEL = ".news-card[data-card-sha], .game-group-card[data-card-game-key]";
+  const INTERACTIVE_SEL = "button, a, input, select, textarea, label, pre";
+  const ATTACH_DELAY_MS = { sw1: 480, dual: 480, sw2: 440, core: 160 };
+  const LOAD_MS = 520;
+  const finePointerMq = window.matchMedia
+    ? window.matchMedia("(hover: hover) and (pointer: fine)")
+    : null;
+
+  function anyModalOpen() {
+    return ["cardDetailModal", "authModal", "myGamesModal", "settingsModal"].some((id) => {
+      const el = $(id);
+      return el && !el.classList.contains("hidden");
+    });
+  }
+
+  function startHoverAuto(card) {
+    if (!card || anyModalOpen()) return;
+    if (card === _hoverAutoState.cooldownCard) return;
+    if (card === _hoverAutoState.activeCard) return;
+    cancelHoverAuto();
+    _hoverAutoState.activeCard = card;
+    const theme = card.dataset.cardPlatform || "core";
+    const attachDelay = ATTACH_DELAY_MS[theme] ?? 160;
+    _hoverAutoState.attachTimer = setTimeout(() => {
+      _hoverAutoState.attachTimer = 0;
+      if (_hoverAutoState.activeCard !== card || !card.isConnected || anyModalOpen()) {
+        cancelHoverAuto();
+        return;
+      }
+      card.classList.add("is-hover-loading");
+      _hoverAutoState.loadTimer = setTimeout(() => {
+        _hoverAutoState.loadTimer = 0;
+        if (_hoverAutoState.activeCard !== card || !card.isConnected || anyModalOpen()) {
+          cancelHoverAuto();
+          return;
+        }
+        card.classList.remove("is-hover-loading");
+        _hoverAutoState.activeCard = null;
+        _hoverAutoState.lastOpenedCard = card;
+        _hoverAutoState.cooldownCard = card;
+        if (card.dataset.cardSha) {
+          openCommitDetailModal(card.dataset.cardSha);
+        } else if (card.dataset.cardGameKey) {
+          openGameDetailModal(card.dataset.cardGameKey);
+        }
+      }, LOAD_MS);
+    }, attachDelay);
+  }
+
+  main.addEventListener("pointerover", (e) => {
+    if (finePointerMq && !finePointerMq.matches) return;
+    if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+    if (anyModalOpen()) return;
+    const card = e.target.closest(CARD_SEL);
+    if (!card) return;
+    if (e.target.closest(INTERACTIVE_SEL)) {
+      if (_hoverAutoState.activeCard === card) cancelHoverAuto();
+      return;
+    }
+    startHoverAuto(card);
+  });
+
+  main.addEventListener("pointermove", (e) => {
+    if (finePointerMq && !finePointerMq.matches) return;
+    if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+    const card = e.target.closest(CARD_SEL);
+    if (!card) return;
+    if (e.target.closest(INTERACTIVE_SEL)) {
+      if (_hoverAutoState.activeCard === card) cancelHoverAuto();
+    } else if (!_hoverAutoState.activeCard && card !== _hoverAutoState.cooldownCard && !anyModalOpen()) {
+      startHoverAuto(card);
+    }
+  });
+
+  main.addEventListener("pointerout", (e) => {
+    const card = e.target.closest(CARD_SEL);
+    if (!card) return;
+    if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+    if (_hoverAutoState.activeCard === card) cancelHoverAuto();
+    if (_hoverAutoState.cooldownCard === card) _hoverAutoState.cooldownCard = null;
+  });
+
+  main.addEventListener("pointerdown", cancelHoverAuto);
+  main.addEventListener("scroll", cancelHoverAuto, { passive: true });
+  window.addEventListener("scroll", cancelHoverAuto, { passive: true });
+
   main.addEventListener("click", (e) => {
-    if (e.target.closest("button, a, input, select, textarea, label, pre")) return;
+    if (e.target.closest(INTERACTIVE_SEL)) return;
     const sel = window.getSelection ? String(window.getSelection()) : "";
     if (sel.trim()) return;
-    const card = e.target.closest(".news-card[data-card-sha], .game-group-card[data-card-game-key]");
+    const card = e.target.closest(CARD_SEL);
     if (!card) return;
+    _hoverAutoState.lastOpenedCard = card;
     if (card.dataset.cardSha) {
       openCommitDetailModal(card.dataset.cardSha);
     } else if (card.dataset.cardGameKey) {
