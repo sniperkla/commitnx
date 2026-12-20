@@ -3298,6 +3298,21 @@ const _sfxState = {
   lastHoverAt: 0,
 };
 
+function _warmSfxPipeline(ctx) {
+  if (!ctx || _sfxState.warmedCtx === ctx) return;
+  _sfxState.warmedCtx = ctx;
+  try {
+    const bus = _getSfxBus(ctx);
+    _getNoiseBuffer(ctx);
+    const b = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+    const s = ctx.createBufferSource();
+    s.buffer = b;
+    s.connect(bus.dry);
+    s.connect(bus.wet);
+    s.start(0);
+  } catch (_) {}
+}
+
 function _getSfxCtx(allowCreate = true) {
   if (!_sfxState.ctx) {
     if (!allowCreate) return null;
@@ -3308,6 +3323,7 @@ function _getSfxCtx(allowCreate = true) {
       _sfxState.ctx.onstatechange = () => {
         if (_sfxState.ctx && _sfxState.ctx.state === "running") {
           _sfxState.unlocked = true;
+          _warmSfxPipeline(_sfxState.ctx);
         }
       };
     } catch (_) {
@@ -3320,12 +3336,14 @@ function _getSfxCtx(allowCreate = true) {
       .then(() => {
         if (_sfxState.ctx && _sfxState.ctx.state === "running") {
           _sfxState.unlocked = true;
+          _warmSfxPipeline(_sfxState.ctx);
         }
       })
       .catch(() => {});
   }
   if (_sfxState.ctx.state === "running") {
     _sfxState.unlocked = true;
+    _warmSfxPipeline(_sfxState.ctx);
   }
   return _sfxState.ctx;
 }
@@ -3451,7 +3469,7 @@ function _triggerFilteredBurst(ctx, dest, noiseBuf, startAt, durSec, filterType,
 function _playSw1CommercialClick(ctx, vol = 1) {
   const bus = _getSfxBus(ctx);
   const noiseBuf = _getNoiseBuffer(ctx);
-  const t0 = ctx.currentTime + 0.004;
+  const t0 = ctx.currentTime + 0.016;
 
   const out = ctx.createGain();
   out.gain.setValueAtTime(0.95 * vol, t0);
@@ -3507,7 +3525,7 @@ function _playSw1CommercialClick(ctx, vol = 1) {
 function _playSw2CommercialSnap(ctx, vol = 1) {
   const bus = _getSfxBus(ctx);
   const noiseBuf = _getNoiseBuffer(ctx);
-  const t0 = ctx.currentTime + 0.004;
+  const t0 = ctx.currentTime + 0.016;
 
   const out = ctx.createGain();
   out.gain.setValueAtTime(1.0 * vol, t0);
@@ -3584,17 +3602,18 @@ function playJoyconAttachSfx(platTheme, mode = "hover") {
   };
 
   // Align Beat 2 of Sw1 (+48ms) and main slam of Sw2 (+18ms) dead-on CSS impact frames
+  // Account for 16ms Web Audio lookahead so the very first transient is never clipped
   if (platTheme === "sw1") {
     const hitMs = isModal ? 419 : 345;
-    sched(hitMs - 48, (c) => _playSw1CommercialClick(c, vol));
+    sched(hitMs - 48 - 12, (c) => _playSw1CommercialClick(c, vol));
   } else if (platTheme === "sw2") {
     const hitMs = isModal ? 380 : 308;
-    sched(hitMs - 18, (c) => _playSw2CommercialSnap(c, vol));
+    sched(hitMs - 18 - 12, (c) => _playSw2CommercialSnap(c, vol));
   } else if (platTheme === "dual") {
     const sw2HitMs = isModal ? 380 : 308;
     const sw1HitMs = isModal ? 419 : 345;
-    sched(sw2HitMs - 18, (c) => _playSw2CommercialSnap(c, vol * 0.9));
-    sched(sw1HitMs - 48, (c) => _playSw1CommercialClick(c, vol * 0.88));
+    sched(sw2HitMs - 18 - 12, (c) => _playSw2CommercialSnap(c, vol * 0.9));
+    sched(sw1HitMs - 48 - 12, (c) => _playSw1CommercialClick(c, vol * 0.88));
   }
 }
 
