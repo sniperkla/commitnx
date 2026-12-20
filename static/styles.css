@@ -4307,3 +4307,415 @@ textarea {
     transition: none;
   }
 }
+
+/* Nintendo Switch 1 & Switch 2 Card Hover Deep-Dive Effects & Hold-to-Inspect Modal */
+.news-card,
+.game-group-card {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.news-card::before,
+.news-card::after,
+.game-group-card::before,
+.game-group-card::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  width: 3.5px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform, opacity;
+}
+
+.news-card::before,
+.game-group-card::before {
+  left: 0;
+}
+
+.news-card::after,
+.game-group-card::after {
+  right: 0;
+}
+
+/* Switch 1 (NX1): Classic Neon Blue & Neon Red Joy-Con vertical slide-in click */
+.news-card[data-card-platform="sw1"]::before,
+.game-group-card[data-card-platform="sw1"]::before {
+  background: linear-gradient(180deg, #00d4ff 0%, #00b8d9 100%);
+  transform: translateY(-26px);
+  transition: transform 0.28s cubic-bezier(0.22, 1.24, 0.36, 1), opacity 0.2s ease;
+}
+
+.news-card[data-card-platform="sw1"]::after,
+.game-group-card[data-card-platform="sw1"]::after {
+  background: linear-gradient(180deg, #ff4b3a 0%, #e60012 100%);
+  transform: translateY(26px);
+  transition: transform 0.28s cubic-bezier(0.22, 1.24, 0.36, 1), opacity 0.2s ease;
+}
+
+/* Switch 2 (NX2): Magnetic Cyan & Coral-Red horizontal snap-in lock */
+.news-card[data-card-platform="sw2"]::before,
+.game-group-card[data-card-platform="sw2"]::before {
+  background: linear-gradient(180deg, #22d3ee 0%, #06b6d4 55%, #8b5cf6 100%);
+  transform: translateX(-6px) scaleY(0.68);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+}
+
+.news-card[data-card-platform="sw2"]::after,
+.game-group-card[data-card-platform="sw2"]::after {
+  background: linear-gradient(180deg, #ff5a5f 0%, #f43f5e 55%, #8b5cf6 100%);
+  transform: translateX(6px) scaleY(0.68);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+}
+
+/* Dual (Both SW1 & SW2) */
+.news-card[data-card-platform="dual"]::before {
+  background: linear-gradient(180deg, #00d4ff 0%, #00b8d9 100%);
+  transform: translateY(-20px);
+  transition: transform 0.26s cubic-bezier(0.22, 1.2, 0.36, 1), opacity 0.2s ease;
+}
+
+.news-card[data-card-platform="dual"]::after {
+  background: linear-gradient(180deg, #a78bfa 0%, #ff5a5f 100%);
+  transform: translateX(6px) scaleY(0.72);
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+/* Core / Engine */
+.news-card[data-card-platform="core"]::before,
+.news-card[data-card-platform="core"]::after {
+  background: var(--blue);
+  transform: scaleY(0.5);
+  transition: transform 0.22s ease, opacity 0.18s ease;
+}
+
+/* Hold-to-dive top progress hairline */
+.card-hold-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  pointer-events: none;
+  z-index: 3;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  background: var(--blue);
+  transition: transform 0.12s ease-out, opacity 0.14s ease;
+}
+
+[data-card-platform="sw1"] > .card-hold-bar {
+  background: linear-gradient(90deg, #00c3e3 0%, #ff3c28 100%);
+}
+
+[data-card-platform="sw2"] > .card-hold-bar {
+  background: linear-gradient(90deg, #22d3ee 0%, #a78bfa 50%, #ff5a5f 100%);
+}
+
+[data-card-platform="dual"] > .card-hold-bar {
+  background: linear-gradient(90deg, #00c3e3 0%, #a78bfa 55%, #ff5a5f 100%);
+}
+
+.news-card.is-holding,
+.game-group-card.is-holding {
+  transform: scale(0.992);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.news-card.is-holding > .card-hold-bar,
+.game-group-card.is-holding > .card-hold-bar {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 420ms linear, opacity 80ms ease;
+}
+
+.news-card.is-holding::before,
+.news-card.is-holding::after,
+.game-group-card.is-holding::before,
+.game-group-card.is-holding::after {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scaleY(1);
+}
+
+/* Ready-to-deep-dive cue pill */
+.deep-dive-cue {
+  opacity: 0.62;
+  font-weight: 600;
+  transition: opacity 0.18s ease, color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .news-card:hover,
+  .game-group-card:hover {
+    transform: translateY(-2px);
+  }
+  .news-card:hover::before,
+  .news-card:hover::after,
+  .game-group-card:hover::before,
+  .game-group-card:hover::after {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  .news-card[data-card-platform="sw1"]:hover,
+  .game-group-card[data-card-platform="sw1"]:hover {
+    border-color: rgba(0, 195, 227, 0.36);
+  }
+  .news-card[data-card-platform="sw2"]:hover,
+  .game-group-card[data-card-platform="sw2"]:hover {
+    border-color: rgba(167, 139, 250, 0.42);
+  }
+  .news-card[data-card-platform="dual"]:hover {
+    border-color: rgba(167, 139, 250, 0.36);
+  }
+  .news-card:hover .deep-dive-cue,
+  .game-group-card:hover .deep-dive-cue {
+    opacity: 1;
+  }
+  [data-card-platform="sw1"]:hover .deep-dive-cue {
+    color: #00b8d9;
+  }
+  [data-card-platform="sw2"]:hover .deep-dive-cue {
+    color: var(--purple);
+  }
+  [data-card-platform="dual"]:hover .deep-dive-cue {
+    color: var(--purple);
+  }
+  [data-card-platform="core"]:hover .deep-dive-cue {
+    color: var(--blue);
+  }
+}
+
+/* Deep Dive Modal */
+.modal-detail {
+  position: relative;
+  max-width: 680px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: nx-detail-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes nx-detail-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.detail-rail {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  width: 3.5px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.detail-rail-l { left: 0; }
+.detail-rail-r { right: 0; }
+
+.modal-detail[data-detail-platform="sw1"] .detail-rail-l {
+  background: linear-gradient(180deg, #00d4ff 0%, #00b8d9 100%);
+}
+.modal-detail[data-detail-platform="sw1"] .detail-rail-r {
+  background: linear-gradient(180deg, #ff4b3a 0%, #e60012 100%);
+}
+.modal-detail[data-detail-platform="sw2"] .detail-rail-l {
+  background: linear-gradient(180deg, #22d3ee 0%, #06b6d4 55%, #8b5cf6 100%);
+}
+.modal-detail[data-detail-platform="sw2"] .detail-rail-r {
+  background: linear-gradient(180deg, #ff5a5f 0%, #f43f5e 55%, #8b5cf6 100%);
+}
+.modal-detail[data-detail-platform="dual"] .detail-rail-l {
+  background: linear-gradient(180deg, #00d4ff 0%, #00b8d9 100%);
+}
+.modal-detail[data-detail-platform="dual"] .detail-rail-r {
+  background: linear-gradient(180deg, #a78bfa 0%, #ff5a5f 100%);
+}
+.modal-detail[data-detail-platform="core"] .detail-rail-l,
+.modal-detail[data-detail-platform="core"] .detail-rail-r {
+  background: var(--blue);
+  opacity: 0.7;
+}
+
+.detail-header {
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.detail-header-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.detail-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail-head-text h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.detail-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-plat-sw1 {
+  background: rgba(0, 195, 227, 0.12);
+  color: #00b8d9;
+  border: 1px solid rgba(0, 195, 227, 0.28);
+}
+
+.detail-plat-sw2 {
+  background: var(--purple-soft);
+  color: var(--purple);
+  border: 1px solid var(--purple-border);
+}
+
+.detail-plat-dual {
+  background: var(--purple-soft);
+  color: var(--purple);
+  border: 1px solid var(--purple-border);
+}
+
+.detail-plat-core {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid var(--blue-border);
+}
+
+.detail-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+  gap: 16px;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detail-section-label {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+
+.detail-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.detail-games-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detail-commit-pre {
+  margin: 0;
+  padding: 11px 12px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.detail-files-list {
+  padding: 10px 12px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 11.5px;
+}
+
+.detail-footer {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+
+@media (max-width: 640px) {
+  .modal-detail {
+    max-height: 90dvh;
+  }
+  .detail-header,
+  .detail-body,
+  .detail-footer {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .detail-head-row {
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .news-card,
+  .game-group-card,
+  .news-card::before,
+  .news-card::after,
+  .game-group-card::before,
+  .game-group-card::after,
+  .modal-detail {
+    transition: none !important;
+    animation: none !important;
+  }
+}

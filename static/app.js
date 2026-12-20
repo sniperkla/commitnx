@@ -120,6 +120,7 @@ const AI_PRESETS = {
 
 let pollTimer = null;
 let commitMap = new Map();
+let gameGroupMap = new Map();
 let commitFilesCache = new Map();
 let gameAiCache = new Map();
 let gamesRegistryPromise = null;
@@ -1455,8 +1456,11 @@ function renderGameGroupCard(grp) {
        }`
     : `<div class="muted">No updates in the recent feed — click <strong>All-time history</strong> to load past commits from GitHub.</div>`;
 
+  const platTheme = grp.platform === "Switch 2" ? "sw2" : "sw1";
+  const grpKey = (grp.title_id || grp.name).toUpperCase();
   return `
-    <section class="game-group-card" data-game-tid="${esc(grp.title_id)}">
+    <section class="game-group-card" data-game-tid="${esc(grp.title_id)}" data-card-game-key="${esc(grpKey)}" data-card-platform="${platTheme}">
+      <span class="card-hold-bar" aria-hidden="true"></span>
       <div class="game-group-header">
         <div class="game-group-title">
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
@@ -1468,6 +1472,7 @@ function renderGameGroupCard(grp) {
           <span class="pill pill-cat">${totalUpdates} recent</span>
         </div>
         <div class="game-group-actions">
+          <button type="button" class="btn btn-sm btn-ghost deep-dive-cue" data-deep-dive-game="${esc(grpKey)}" title="Hold card or click to deep dive"><span>Deep dive</span>${ICO.chevRight}</button>
           ${
             hasTid
               ? `<button type="button" class="btn btn-sm btn-soft" data-ai-summary="${esc(grp.title_id)}" title="Analyze dm/games/${esc(grp.title_id.toUpperCase())} with your BYOK AI">${ICO.spark}<span>AI Summary</span></button>`
@@ -1608,6 +1613,7 @@ function renderByGameView(container) {
     return;
   }
 
+  gameGroupMap = new Map(groups.map((g) => [(g.title_id || g.name).toUpperCase(), g]));
   renderPaginatedList(container, "games", groups);
 }
 
@@ -1702,12 +1708,27 @@ function toggleExtraGames(sha, btn) {
   }
 }
 
+function getCommitPlatformTheme(c) {
+  const games = (c && c.affected_games) || [];
+  let hasSw2 = false;
+  let hasSw1 = false;
+  for (const g of games) {
+    if ((g.platform || "Switch") === "Switch 2") hasSw2 = true;
+    else hasSw1 = true;
+    if (hasSw2 && hasSw1) return "dual";
+  }
+  if (hasSw2) return "sw2";
+  if (hasSw1) return "sw1";
+  return "core";
+}
+
 function renderNewsCard(c) {
   const isGrid = getEffectiveViewMode() === "grid";
   const visibleLimit = getVisibleGamePillsLimit();
   const sortedGames = sortAffectedGames(c.affected_games || []);
   const visibleGames = sortedGames.slice(0, visibleLimit);
   const hiddenCount = Math.max(0, sortedGames.length - visibleLimit);
+  const platTheme = getCommitPlatformTheme(c);
 
   const gamePills = visibleGames.map(renderGamePill).join("");
   const moreGamesLabel = isGrid
@@ -1738,7 +1759,8 @@ function renderNewsCard(c) {
     : "";
 
   return `
-    <article class="news-card ${c.is_read ? "" : "unread"}">
+    <article class="news-card ${c.is_read ? "" : "unread"}" data-card-sha="${esc(c.sha)}" data-card-platform="${platTheme}">
+      <span class="card-hold-bar" aria-hidden="true"></span>
       <div class="card-top">
         <div class="pill-row">
           ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
@@ -1767,6 +1789,7 @@ function renderNewsCard(c) {
           Technical details (${totalFiles} file${totalFiles === 1 ? "" : "s"})
         </button>
         <div class="card-actions-right">
+          <button type="button" class="btn-link deep-dive-cue" data-deep-dive-sha="${esc(c.sha)}" title="Hold card or click to deep dive"><span>Hold to dive</span>${ICO.chevRight}</button>
           <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer"><span>GitHub</span>${ICO.ext}</a>
           ${readBtn}
         </div>
@@ -1871,6 +1894,14 @@ function wireEvents() {
 
     if (target.id === "emptyAddGameBtn") {
       requireLoginOrRun(openMyGamesModal);
+      return;
+    }
+    if (target.dataset.deepDiveSha) {
+      openCommitDetailModal(target.dataset.deepDiveSha);
+      return;
+    }
+    if (target.dataset.deepDiveGame) {
+      openGameDetailModal(target.dataset.deepDiveGame);
       return;
     }
     if (target.dataset.expandDate) {
@@ -3232,10 +3263,404 @@ function initCustomSelects(root = document) {
   root.querySelectorAll("select").forEach(enhanceSelect);
 }
 
+function closeCardDetailModal() {
+  const modal = $("cardDetailModal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function renderDetailFilesHtml(files, totalFiles) {
+  if (!files || !files.length) {
+    return `<div class="muted">No file diff cached yet.</div>`;
+  }
+  const total = Math.max(totalFiles || 0, files.length);
+  return `<ul class="tech-files detail-files-list">
+    ${files
+      .map(
+        (f) =>
+          `<li><span>${esc(f.filename)}</span><span><span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span></span></li>`
+      )
+      .join("")}
+    ${total > files.length ? `<li class="muted">…and ${total - files.length} more files on GitHub</li>` : ""}
+  </ul>`;
+}
+
+function _formatFullDate(isoStr) {
+  if (!isoStr) return "";
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return isoStr;
+  return dt.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function _platformTagLabel(platTheme) {
+  if (platTheme === "sw2") return "Switch 2";
+  if (platTheme === "sw1") return "Switch 1";
+  if (platTheme === "dual") return "Switch 2 & Switch 1";
+  return "Core / Engine";
+}
+
+async function openCommitDetailModal(sha) {
+  const c = commitMap.get(sha);
+  if (!c) return;
+  const modal = $("cardDetailModal");
+  const dialog = $("cardDetailDialog");
+  const headerMain = $("cardDetailHeaderMain");
+  const body = $("cardDetailBody");
+  const footer = $("cardDetailFooter");
+  if (!modal || !dialog || !headerMain || !body || !footer) return;
+
+  const platTheme = getCommitPlatformTheme(c);
+  dialog.dataset.detailPlatform = platTheme;
+  const sortedGames = sortAffectedGames(c.affected_games || []);
+  const totalFiles = typeof c.files_count === "number" ? c.files_count : (c.files ? c.files.length : 0);
+  const cachedFiles = commitFilesCache.get(c.sha) || c.files;
+
+  headerMain.innerHTML = `
+    <div class="detail-head-row">
+      ${renderCardArtwork(sortedGames, c)}
+      <div class="detail-head-text">
+        <div class="pill-row">
+          <span class="pill detail-plat-badge detail-plat-${platTheme}">${esc(_platformTagLabel(platTheme))}</span>
+          ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
+          ${c.has_new_game ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
+          ${c.shader_chain_changed ? `<span class="pill pill-shader">Rebuilds Shaders</span>` : ""}
+          <span class="pill pill-cat">${esc(c.category)}</span>
+        </div>
+        <h3 id="cardDetailTitle">${esc(c.headline)}</h3>
+        <div class="detail-meta-line">
+          <span>${esc(c.short_sha)}</span>
+          <span>·</span>
+          <span>${esc(c.author || "Unknown")}</span>
+          <span>·</span>
+          <span title="${esc(c.date)}">${esc(_formatFullDate(c.date))} (${esc(relativeTime(c.date))})</span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const gamesSection = sortedGames.length
+    ? `<div class="detail-section">
+        <div class="detail-section-label">Affected Games (${sortedGames.length})</div>
+        <div class="detail-games-grid">
+          ${sortedGames
+            .map(
+              (g) => `<button type="button" class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}" data-detail-filter-game="${esc(g.name)}">
+                ${gameIconImg(g.name, g.title_id, "game-ico-xs")}
+                <span>${esc(g.name)}${g.title_id ? ` · ${esc(g.title_id)}` : ""}</span>
+              </button>`
+            )
+            .join("")}
+        </div>
+      </div>`
+    : "";
+
+  body.innerHTML = `
+    <div class="detail-section">
+      <div class="detail-section-label">Summary</div>
+      <p class="detail-summary">${esc(c.summary || c.subject)}</p>
+    </div>
+    ${gamesSection}
+    <div class="detail-section">
+      <div class="detail-section-label">Commit Message</div>
+      <pre class="tech-commit detail-commit-pre">${esc(c.short_sha)} · ${esc(c.author)}
+${esc(c.subject)}${c.body ? "\n\n" + esc(c.body) : ""}</pre>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-label">Changed Files (${totalFiles})</div>
+      <div id="detailFilesContainer">
+        ${cachedFiles ? renderDetailFilesHtml(cachedFiles, totalFiles) : `<div class="muted">${totalFiles ? "Loading all changed files…" : "No file diff cached yet."}</div>`}
+      </div>
+    </div>
+  `;
+
+  footer.innerHTML = `
+    <div class="inline-row">
+      <a class="btn btn-soft btn-sm" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer"><span>Open on GitHub</span>${ICO.ext}</a>
+      ${
+        state.auth.authenticated
+          ? `<button type="button" class="btn btn-ghost btn-sm" id="detailReadToggleBtn" data-sha="${esc(c.sha)}" data-is-read="${c.is_read}">${c.is_read ? "Mark unread" : "Mark read"}</button>`
+          : ""
+      }
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="detailDoneBtn">Done</button>
+  `;
+
+  body.scrollTop = 0;
+  modal.classList.remove("hidden");
+
+  if (!cachedFiles && totalFiles > 0) {
+    try {
+      const res = await apiGet(`/api/commit/${encodeURIComponent(c.sha)}/files`);
+      const files = res.files || [];
+      commitFilesCache.set(c.sha, files);
+      const slot = $("detailFilesContainer");
+      if (slot && !modal.classList.contains("hidden")) {
+        slot.innerHTML = renderDetailFilesHtml(files, res.files_count || files.length);
+      }
+    } catch (_) {
+      const slot = $("detailFilesContainer");
+      if (slot) slot.innerHTML = `<div class="muted">Could not load file diff.</div>`;
+    }
+  }
+}
+
+function _renderDetailUpdateRow(c) {
+  const cleanTitle = c.subject || c.headline.split(" — ").slice(-1)[0];
+  const newGameBadge = c.has_new_game
+    ? ` <span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>`
+    : "";
+  return `
+    <li class="game-update-item detail-update-item">
+      <div>
+        <strong>${esc(cleanTitle)}${newGameBadge}</strong>
+        <p>${esc(c.summary || "")}</p>
+      </div>
+      <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer" title="${esc(_formatFullDate(c.date))}">${esc(relativeTime(c.date))} ${ICO.ext}</a>
+    </li>
+  `;
+}
+
+function openGameDetailModal(grpKey) {
+  const grp = gameGroupMap.get(grpKey);
+  if (!grp) return;
+  const modal = $("cardDetailModal");
+  const dialog = $("cardDetailDialog");
+  const headerMain = $("cardDetailHeaderMain");
+  const body = $("cardDetailBody");
+  const footer = $("cardDetailFooter");
+  if (!modal || !dialog || !headerMain || !body || !footer) return;
+
+  const platTheme = grp.platform === "Switch 2" ? "sw2" : "sw1";
+  dialog.dataset.detailPlatform = platTheme;
+  const hasTid = /^[0-9A-Fa-f]{16}$/.test(grp.title_id || "");
+  const tidUp = hasTid ? grp.title_id.toUpperCase() : "";
+  const tracked = isGameTracked(grp.name, grp.title_id);
+  const repoSlug = (state.settings.repo || "seedds/nxnative").replace(/^\/+|\/+$/g, "");
+  const branchName = encodeURIComponent(state.settings.branch || "main");
+  const gameRepoUrl = hasTid ? `https://github.com/${repoSlug}/tree/${branchName}/dm/games/${tidUp}` : "";
+
+  headerMain.innerHTML = `
+    <div class="detail-head-row">
+      ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
+      <div class="detail-head-text">
+        <div class="pill-row">
+          <span class="pill detail-plat-badge detail-plat-${platTheme}">${esc(grp.platform)}</span>
+          ${hasTid ? `<span class="pill pill-cat">${esc(tidUp)}</span>` : ""}
+          ${hasTid ? `<span class="ai-status-slot" data-ai-status-slot="${esc(tidUp)}">${renderAiStatusBadge(gameAiCache.get(tidUp))}</span>` : ""}
+          ${grp.isNewGame ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
+        </div>
+        <h3 id="cardDetailTitle">${esc(grp.name)}</h3>
+        <div class="detail-meta-line">
+          <span>${grp.commits.length} recent update${grp.commits.length === 1 ? "" : "s"}</span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const updatesHtml = grp.commits.length
+    ? `<ul class="game-update-list">${grp.commits.map(_renderDetailUpdateRow).join("")}</ul>`
+    : `<div class="muted">No recent updates in the feed — click <strong>Load All-Time History</strong> below to fetch commits from GitHub.</div>`;
+
+  body.innerHTML = `
+    ${hasTid ? renderCachedAiBox(grp.title_id) : ""}
+    <div class="detail-section">
+      <div class="detail-section-head">
+        <div class="detail-section-label">All Updates (${grp.commits.length})</div>
+        ${hasTid ? `<button type="button" class="btn btn-ghost btn-sm" id="detailLoadHistoryBtn" data-tid="${esc(tidUp)}">Load All-Time History</button>` : ""}
+      </div>
+      <div id="detailGameUpdates">${updatesHtml}</div>
+    </div>
+  `;
+
+  footer.innerHTML = `
+    <div class="inline-row">
+      ${hasTid ? `<button type="button" class="btn btn-soft btn-sm" id="detailAiBtn" data-tid="${esc(tidUp)}">${ICO.spark}<span>AI Summary</span></button>` : ""}
+      <button type="button" class="btn btn-sm ${tracked ? "btn-ghost" : "btn-soft"}" id="detailTrackBtn" data-name="${esc(grp.name)}" data-tid="${esc(grp.title_id)}">${tracked ? `${ICO.check}<span>Tracking</span>` : `${ICO.plus}<span>Track Game</span>`}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="detailFocusFeedBtn" data-name="${esc(grp.name)}">Focus in Feed</button>
+      ${hasTid ? `<a class="btn btn-ghost btn-sm" href="${esc(safeHttpsUrl(gameRepoUrl))}" target="_blank" rel="noopener noreferrer"><span>GitHub</span>${ICO.ext}</a>` : ""}
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="detailDoneBtn">Done</button>
+  `;
+
+  body.scrollTop = 0;
+  modal.classList.remove("hidden");
+}
+
+function initCardHoldDeepDive() {
+  const main = $("mainContent");
+  const modal = $("cardDetailModal");
+  const closeBtn = $("closeCardDetailBtn");
+  if (!main || !modal) return;
+
+  let holdTimer = 0;
+  let holdCard = null;
+  let startX = 0;
+  let startY = 0;
+  let didOpenFromHold = false;
+  const HOLD_MS = 420;
+  const MOVE_TOLERANCE = 8;
+
+  const cancelHold = () => {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = 0;
+    }
+    if (holdCard) {
+      holdCard.classList.remove("is-holding");
+      holdCard = null;
+    }
+  };
+
+  main.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest("button, a, input, select, textarea, label, pre")) return;
+    const card = e.target.closest(".news-card[data-card-sha], .game-group-card[data-card-game-key]");
+    if (!card) return;
+    cancelHold();
+    holdCard = card;
+    startX = e.clientX;
+    startY = e.clientY;
+    didOpenFromHold = false;
+    card.classList.add("is-holding");
+    holdTimer = setTimeout(() => {
+      const targetCard = holdCard;
+      cancelHold();
+      if (!targetCard) return;
+      didOpenFromHold = true;
+      if (targetCard.dataset.cardSha) {
+        openCommitDetailModal(targetCard.dataset.cardSha);
+      } else if (targetCard.dataset.cardGameKey) {
+        openGameDetailModal(targetCard.dataset.cardGameKey);
+      }
+    }, HOLD_MS);
+  });
+
+  main.addEventListener("pointermove", (e) => {
+    if (!holdCard) return;
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > MOVE_TOLERANCE) {
+      cancelHold();
+    }
+  }, { passive: true });
+
+  main.addEventListener("pointerup", cancelHold, { passive: true });
+  main.addEventListener("pointercancel", cancelHold, { passive: true });
+  main.addEventListener("scroll", cancelHold, { passive: true });
+  main.addEventListener("click", (e) => {
+    if (didOpenFromHold) {
+      didOpenFromHold = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  if (closeBtn) closeBtn.addEventListener("click", closeCardDetailModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) {
+      closeCardDetailModal();
+      return;
+    }
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.id === "detailDoneBtn") {
+      closeCardDetailModal();
+      return;
+    }
+    if (btn.dataset.detailFilterGame) {
+      state.selectedGame = btn.dataset.detailFilterGame;
+      state.page = 1;
+      closeCardDetailModal();
+      switchTab("all");
+      return;
+    }
+    if (btn.id === "detailReadToggleBtn") {
+      requireLoginOrRun(async () => {
+        const sha = btn.dataset.sha;
+        const isRead = btn.dataset.isRead === "true";
+        if (isRead) await apiPost("/api/mark-unread", { sha });
+        else await apiPost("/api/mark-read", { shas: [sha] });
+        await loadFeed();
+        openCommitDetailModal(sha);
+      });
+      return;
+    }
+    if (btn.id === "detailFocusFeedBtn") {
+      state.selectedGame = btn.dataset.name || "";
+      state.page = 1;
+      closeCardDetailModal();
+      switchTab("all");
+      return;
+    }
+    if (btn.id === "detailTrackBtn") {
+      requireLoginOrRun(async () => {
+        await apiPost("/api/watchlist", { label: btn.dataset.name, title_id: btn.dataset.tid });
+        await loadFeed();
+        btn.className = "btn btn-sm btn-ghost";
+        btn.innerHTML = `${ICO.check}<span>Tracking</span>`;
+      });
+      return;
+    }
+    if (btn.id === "detailAiBtn" || btn.dataset.aiRefresh) {
+      const tid = (btn.dataset.tid || btn.dataset.aiRefresh || "").toUpperCase();
+      const force = Boolean(btn.dataset.aiRefresh);
+      requireLoginOrRun(() => {
+        if (!state.ai.configured) {
+          closeCardDetailModal();
+          openSettingsModal("ai");
+          return;
+        }
+        const box = modal.querySelector(`[data-ai-box="${tid}"]`);
+        if (box) runGameAiSummary(tid, box, force);
+      });
+      return;
+    }
+    if (btn.dataset.aiClose) {
+      const box = btn.closest(".game-ai-box");
+      if (box) box.classList.add("hidden");
+      return;
+    }
+    if (btn.id === "detailLoadHistoryBtn") {
+      const tid = btn.dataset.tid;
+      const updatesBox = $("detailGameUpdates");
+      if (!tid || !updatesBox) return;
+      btn.disabled = true;
+      btn.textContent = "Loading…";
+      updatesBox.innerHTML = renderHistorySkeleton(4);
+      apiGet(`/api/game-history/${encodeURIComponent(tid)}`)
+        .then((res) => {
+          const list = res.commits || [];
+          if (!list.length) {
+            updatesBox.innerHTML = `<div class="muted">No commits found in GitHub history for this game.</div>`;
+            btn.textContent = "0 commits";
+            return;
+          }
+          updatesBox.innerHTML = `<ul class="game-update-list">${list.map(_renderDetailUpdateRow).join("")}</ul>`;
+          btn.textContent = `All-time (${list.length})`;
+        })
+        .catch((err) => {
+          updatesBox.innerHTML = `<div class="muted">Could not load history: ${esc(err.message)}</div>`;
+          btn.disabled = false;
+          btn.textContent = "Load All-Time History";
+        });
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+      closeCardDetailModal();
+    }
+  });
+}
+
 (async function init() {
   initThemeToggle();
   initChristmasVibe();
   initCustomSelects();
+  initCardHoldDeepDive();
   initViewMode();
   initMobileChrome();
   initParallaxBg();
