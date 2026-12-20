@@ -3694,9 +3694,23 @@ function initSfx() {
     window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
   }
 
+  let _wasUnlockedOnBtnDown = false;
   const btn = $("sfxToggleBtn");
   if (btn) {
+    btn.addEventListener(
+      "pointerdown",
+      () => {
+        _wasUnlockedOnBtnDown = Boolean(
+          _sfxState.unlocked && _sfxState.ctx && _sfxState.ctx.state === "running"
+        );
+      },
+      { capture: true, passive: true }
+    );
     btn.addEventListener("click", () => {
+      if (_sfxState.enabled && !_wasUnlockedOnBtnDown) {
+        setSfxMode(true, true);
+        return;
+      }
       setSfxMode(!_sfxState.enabled, true);
     });
   }
