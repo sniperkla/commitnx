@@ -658,8 +658,11 @@ function syncFilterControls() {
     badge.classList.toggle("hidden", secCount === 0);
   }
   $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
+  const plat = state.platformFilter || "All";
   const bg = $("nxParallaxBg");
-  if (bg) bg.dataset.bgPlatform = state.platformFilter || "All";
+  if (bg) bg.dataset.bgPlatform = plat;
+  const prog = $("nxScrollProgress");
+  if (prog) prog.dataset.bgPlatform = plat;
 }
 
 function renderFilterStrip() {
@@ -2069,22 +2072,37 @@ document.addEventListener("visibilitychange", () => {
 
 function initParallaxBg() {
   const bg = $("nxParallaxBg");
-  if (!bg) return;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return;
-  }
+  const prog = $("nxScrollProgress");
+  if (!bg && !prog) return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   let rafId = 0;
   let targetScroll = window.scrollY || 0;
   let targetMx = 0;
   let targetMy = 0;
+  let curMx = 0;
+  let curMy = 0;
 
   const apply = () => {
     rafId = 0;
-    const clamped = Math.min(targetScroll, 2200) + Math.max(0, targetScroll - 2200) * 0.14;
-    const bounded = Math.min(clamped, 3000);
-    bg.style.setProperty("--nx-scroll", `${bounded.toFixed(1)}px`);
-    bg.style.setProperty("--nx-mx", `${targetMx.toFixed(1)}px`);
-    bg.style.setProperty("--nx-my", `${targetMy.toFixed(1)}px`);
+    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const pct = Math.max(0, Math.min(1, targetScroll / docH));
+    if (prog) {
+      prog.style.setProperty("--nx-progress", pct.toFixed(4));
+    }
+    if (bg && !reduced) {
+      const clamped = Math.min(targetScroll, 2200) + Math.max(0, targetScroll - 2200) * 0.14;
+      const bounded = Math.min(clamped, 3000);
+      curMx += (targetMx - curMx) * 0.14;
+      curMy += (targetMy - curMy) * 0.14;
+      bg.style.setProperty("--nx-scroll", `${bounded.toFixed(1)}px`);
+      bg.style.setProperty("--nx-pct", pct.toFixed(4));
+      bg.style.setProperty("--nx-mx", `${curMx.toFixed(1)}px`);
+      bg.style.setProperty("--nx-my", `${curMy.toFixed(1)}px`);
+      if (Math.abs(targetMx - curMx) > 0.15 || Math.abs(targetMy - curMy) > 0.15) {
+        rafId = requestAnimationFrame(apply);
+      }
+    }
   };
 
   const schedule = () => {
@@ -2099,15 +2117,16 @@ function initParallaxBg() {
     },
     { passive: true }
   );
+  window.addEventListener("resize", schedule, { passive: true });
 
-  if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+  if (!reduced && window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
     window.addEventListener(
       "pointermove",
       (e) => {
         const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
         const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5;
-        targetMx = -nx * 18;
-        targetMy = -ny * 14;
+        targetMx = -nx * 24;
+        targetMy = -ny * 18;
         schedule();
       },
       { passive: true }
