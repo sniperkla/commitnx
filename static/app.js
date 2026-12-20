@@ -2072,13 +2072,22 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-let _lastBgCoversSig = "";
+let _bgCoversState = { finalized: false, s1Ids: "", s2Ids: "" };
 
-function collectParallaxGames(platform, limit = 5) {
-  const picked = [];
+function shuffleArray(arr) {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function collectRandomParallaxGames(platform, limit = 5) {
+  const pool = [];
   const seen = new Set();
   const tryAdd = (g) => {
-    if (picked.length >= limit || !g) return;
+    if (!g) return;
     const plat = g.platform || "Switch";
     if (plat !== platform) return;
     const tid = (g.title_id || "").trim().toUpperCase();
@@ -2086,23 +2095,18 @@ function collectParallaxGames(platform, limit = 5) {
     if (!/^[0-9A-F]{16}$/.test(tid) || !name || name.startsWith("Title ")) return;
     if (seen.has(tid)) return;
     seen.add(tid);
-    picked.push({ name, title_id: tid, platform: plat });
+    pool.push({ name, title_id: tid, platform: plat });
   };
 
   for (const c of state.commits || []) {
     for (const g of c.affected_games || []) {
       tryAdd(g);
-      if (picked.length >= limit) break;
-    }
-    if (picked.length >= limit) break;
-  }
-  if (picked.length < limit) {
-    for (const g of state.knownGames || []) {
-      tryAdd(g);
-      if (picked.length >= limit) break;
     }
   }
-  return picked;
+  for (const g of state.knownGames || []) {
+    tryAdd(g);
+  }
+  return shuffleArray(pool).slice(0, limit);
 }
 
 function renderParallaxCoverList(games, isS2) {
@@ -2123,19 +2127,30 @@ function renderParallaxCoverList(games, isS2) {
 }
 
 function renderParallaxCovers() {
+  if (_bgCoversState.finalized) return;
   const s1El = $("nxCoversS1");
   const s2El = $("nxCoversS2");
   if (!s1El || !s2El) return;
-  const s1Games = collectParallaxGames("Switch", 5);
-  const s2Games = collectParallaxGames("Switch 2", 5);
-  const sig = [...s1Games, ...s2Games].map((g) => `${g.platform}:${g.title_id}`).join("|");
-  if (sig === _lastBgCoversSig) return;
-  _lastBgCoversSig = sig;
-  s1El.innerHTML = renderParallaxCoverList(s1Games, false);
-  s2El.innerHTML = renderParallaxCoverList(s2Games, true);
-  if ((s1Games.length < 5 || s2Games.length < 5) && !state.knownGames.length && state.loaded) {
+
+  const hasRegistry = state.knownGames && state.knownGames.length > 0;
+  if (!hasRegistry && state.loaded) {
     loadGamesRegistry();
   }
+
+  const s1Games = collectRandomParallaxGames("Switch", 5);
+  const s2Games = collectRandomParallaxGames("Switch 2", 5);
+  if (!s1Games.length && !s2Games.length) return;
+
+  if (hasRegistry) {
+    _bgCoversState.finalized = true;
+  } else if (_bgCoversState.s1Ids || _bgCoversState.s2Ids) {
+    return;
+  }
+
+  _bgCoversState.s1Ids = s1Games.map((g) => g.title_id).join(",");
+  _bgCoversState.s2Ids = s2Games.map((g) => g.title_id).join(",");
+  s1El.innerHTML = renderParallaxCoverList(s1Games, false);
+  s2El.innerHTML = renderParallaxCoverList(s2Games, true);
 }
 
 function initParallaxBg() {
