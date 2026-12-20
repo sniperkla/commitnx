@@ -6,7 +6,8 @@
   --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --card-soft: #f2f4f7;
   --border: rgba(15, 23, 42, 0.085);
-  --border-hover: rgba(15, 23, 42, 0.16);
+  --border-hover: rgba(15, 23, 42, 0.18);
+  --surface-hover: rgba(15, 23, 42, 0.048);
   --text: #111318;
   --text-2: #646b78;
   --blue: #2563eb;
@@ -43,7 +44,8 @@
   --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --card-soft: #181b22;
   --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.16);
+  --border-hover: rgba(255, 255, 255, 0.18);
+  --surface-hover: rgba(255, 255, 255, 0.07);
   --text: #ededf0;
   --text-2: #8e95a5;
   --blue: #60a5fa;
@@ -80,7 +82,8 @@
     --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --card-soft: #181b22;
     --border: rgba(255, 255, 255, 0.08);
-    --border-hover: rgba(255, 255, 255, 0.16);
+    --border-hover: rgba(255, 255, 255, 0.18);
+    --surface-hover: rgba(255, 255, 255, 0.07);
     --text: #ededf0;
     --text-2: #8e95a5;
     --blue: #60a5fa;
@@ -2987,3 +2990,213 @@ body {
 .game-ai-verdict-bootable { border-left-color: var(--amber); }
 .game-ai-verdict-unplayable { border-left-color: var(--red); }
 .game-ai-verdict-unknown { border-left-color: var(--text-2); }
+
+/* Tactile Mouseover, Press & Focus Polish for All Clickable Controls */
+.btn,
+.btn-icon,
+.tab,
+.filter-pill,
+.mini-pill,
+.filter-select,
+.page-size-select,
+.filter-drawer-btn,
+.filter-toggle,
+.pill-switch1,
+.pill-switch2,
+.pill-more,
+.page-btn,
+.picker-item,
+.tracked-chip {
+  transition: background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn-ghost:hover:not(:disabled),
+.btn-soft:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+
+.btn-icon:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+}
+
+.tab:hover:not(.active),
+.filter-pill:hover:not(.active) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.mini-pill:hover:not(.active) {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.filter-select:hover,
+.page-size-select:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+
+.filter-drawer-btn:hover,
+.filter-toggle:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.filter-toggle.active:hover,
+.filter-drawer-btn.has-active:hover {
+  background: var(--blue-soft);
+  border-color: var(--blue-border);
+  color: var(--blue);
+}
+
+.filter-toggle-newgame.active:hover {
+  background: var(--green-soft);
+  border-color: var(--green-border);
+  color: var(--green);
+}
+
+.pill-switch1:hover,
+.pill-switch2:hover {
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.pill-more:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.page-btn:hover:not(:disabled):not(.active) {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.page-btn.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.picker-item:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  transform: translateY(-1px);
+}
+
+.tracked-chip:hover {
+  border-color: var(--border-hover);
+}
+
+.tracked-chip .chip-main:hover {
+  opacity: 0.85;
+}
+
+.tracked-chip .chip-del {
+  border-radius: 999px;
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tracked-chip .chip-del:hover {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* Subtle Pill-Highlight Hover on Text Action Links */
+.btn-link {
+  border-radius: 6px;
+  padding: 3px 6px;
+  margin: -3px -6px;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
+}
+
+.btn-link:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.btn-link .ui-ico {
+  transition: transform 0.15s ease;
+}
+
+.btn-link:hover .ui-ico {
+  transform: translateX(1px);
+}
+
+.switch-label {
+  transition: opacity 0.15s ease;
+}
+
+.switch-label:hover {
+  opacity: 0.88;
+}
+
+/* Tactile Press State */
+.btn:active:not(:disabled),
+.btn-icon:active:not(:disabled),
+.tab:active,
+.filter-pill:active,
+.mini-pill:active,
+.filter-drawer-btn:active,
+.filter-toggle:active,
+.pill-switch1:active,
+.pill-switch2:active,
+.pill-more:active,
+.page-btn:active:not(:disabled),
+.picker-item:active,
+.btn-link:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Crisp Keyboard Focus Ring */
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.tab:focus-visible,
+.filter-pill:focus-visible,
+.mini-pill:focus-visible,
+.filter-select:focus-visible,
+.page-size-select:focus-visible,
+.filter-drawer-btn:focus-visible,
+.filter-toggle:focus-visible,
+.pill-switch1:focus-visible,
+.pill-switch2:focus-visible,
+.pill-more:focus-visible,
+.page-btn:focus-visible,
+.picker-item:focus-visible,
+.btn-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
