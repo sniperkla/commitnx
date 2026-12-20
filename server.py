@@ -430,7 +430,7 @@ class NewsHandler(BaseHTTPRequestHandler):
             sess = self._get_current_session()
             uid = sess["user_id"] if sess else None
 
-            commits = db.get_commits(limit=150, user_id=uid)
+            commits = db.get_commits(limit=250, user_id=uid)
             watchlist = db.get_watchlist(uid)
             digest = build_digest(commits, watchlist)
 

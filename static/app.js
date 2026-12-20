@@ -7,7 +7,7 @@ const state = {
   shaderOnly: false,
   platformFilter: "All", // All | Switch 2 | Switch
   categoryFilter: "All",
-  dateFilter: "all", // all | today | 24h | 7d | 30d
+  dateFilter: "all", // all | today | 24h | 7d
   includeGlobalInWatchlist: true,
   pickerPlatform: "All",
   authMode: "login", // login | register
@@ -601,7 +601,7 @@ function matchesDateFilter(isoStr) {
     const startToday = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     return dt.getTime() >= startToday;
   }
-  const hours = state.dateFilter === "24h" ? 24 : state.dateFilter === "7d" ? 168 : 720;
+  const hours = state.dateFilter === "24h" ? 24 : 168;
   return now - dt.getTime() <= hours * 3600000;
 }
 
