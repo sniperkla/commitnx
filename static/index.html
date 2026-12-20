@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=56" />
+  <link rel="stylesheet" href="/styles.css?v=57" />
 </head>
 <body>
   <!-- Top Neon Scroll Progress Hairline -->
@@ -817,22 +817,26 @@
 
   <!-- Card Deep Dive Modal (Hold-to-focus / Inspect all content) -->
   <div class="modal-backdrop hidden" id="cardDetailModal" role="dialog" aria-modal="true" aria-labelledby="cardDetailTitle">
-    <div class="modal modal-detail" id="cardDetailDialog" data-detail-platform="core">
-      <div class="detail-rail detail-rail-l" aria-hidden="true"></div>
-      <div class="detail-rail detail-rail-r" aria-hidden="true"></div>
-      <div class="modal-header detail-header">
-        <div class="detail-header-main" id="cardDetailHeaderMain">
-          <h3 id="cardDetailTitle">Details</h3>
+    <div class="detail-console-shell" id="cardDetailShell" data-detail-platform="core">
+      <div class="detail-joycon detail-joycon-l" id="cardDetailJoyconL" aria-hidden="true"></div>
+      <div class="modal modal-detail" id="cardDetailDialog" data-detail-platform="core">
+        <div class="detail-rail detail-rail-l" aria-hidden="true"></div>
+        <div class="detail-rail detail-rail-r" aria-hidden="true"></div>
+        <div class="modal-header detail-header">
+          <div class="detail-header-main" id="cardDetailHeaderMain">
+            <h3 id="cardDetailTitle">Details</h3>
+          </div>
+          <button class="btn-icon btn-icon-sm" id="closeCardDetailBtn" type="button" aria-label="Close">
+            <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
-        <button class="btn-icon btn-icon-sm" id="closeCardDetailBtn" type="button" aria-label="Close">
-          <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+        <div class="modal-body detail-body" id="cardDetailBody"></div>
+        <div class="modal-footer detail-footer" id="cardDetailFooter"></div>
       </div>
-      <div class="modal-body detail-body" id="cardDetailBody"></div>
-      <div class="modal-footer detail-footer" id="cardDetailFooter"></div>
+      <div class="detail-joycon detail-joycon-r" id="cardDetailJoyconR" aria-hidden="true"></div>
     </div>
   </div>
 
-  <script src="/app.js?v=51"></script>
+  <script src="/app.js?v=52"></script>
 </body>
 </html>

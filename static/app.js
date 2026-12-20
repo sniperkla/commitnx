@@ -1461,6 +1461,7 @@ function renderGameGroupCard(grp) {
   return `
     <section class="game-group-card" data-game-tid="${esc(grp.title_id)}" data-card-game-key="${esc(grpKey)}" data-card-platform="${platTheme}">
       <span class="card-hold-bar" aria-hidden="true"></span>
+      ${renderCardJoyconsHtml(platTheme)}
       <div class="game-group-header">
         <div class="game-group-title">
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
@@ -1708,6 +1709,26 @@ function toggleExtraGames(sha, btn) {
   }
 }
 
+const JOYCON_SVG = {
+  sw1L: '<svg viewBox="0 0 28 112" fill="none" aria-hidden="true"><path d="M15 2H26V110H15C7.2 110 2 104.2 2 96.5V15.5C2 7.8 7.2 2 15 2Z" fill="#0AB9E6" stroke="#0684A8" stroke-width="1.4"/><rect x="23.5" y="4" width="3" height="104" rx="1" fill="#181C24"/><rect x="24.4" y="16" width="1.2" height="80" rx="0.6" fill="#455064"/><rect x="15.5" y="13" width="5.5" height="2" rx="1" fill="#122430"/><circle cx="13.5" cy="33" r="6.4" fill="#1C2029" stroke="#0A7B9B" stroke-width="1.2"/><circle cx="13.5" cy="33" r="3.8" fill="#2B3240"/><circle cx="13.5" cy="55" r="2.4" fill="#1C2029"/><circle cx="13.5" cy="67" r="2.4" fill="#1C2029"/><circle cx="7.5" cy="61" r="2.4" fill="#1C2029"/><circle cx="19.5" cy="61" r="2.4" fill="#1C2029"/><rect x="14.5" y="78" width="5.2" height="5.2" rx="1.2" fill="#1C2029"/><circle cx="17.1" cy="80.6" r="1.3" fill="#3B4354"/></svg>',
+  sw1R: '<svg viewBox="0 0 28 112" fill="none" aria-hidden="true"><path d="M2 2H13C20.8 2 26 7.8 26 15.5V96.5C26 104.2 20.8 110 13 110H2V2Z" fill="#FF3C28" stroke="#C92616" stroke-width="1.4"/><rect x="1.5" y="4" width="3" height="104" rx="1" fill="#181C24"/><rect x="2.4" y="16" width="1.2" height="80" rx="0.6" fill="#455064"/><path d="M7 14H12.5M9.75 11.25V16.75" stroke="#2D1210" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.5" cy="28" r="2.4" fill="#1C2029"/><circle cx="14.5" cy="40" r="2.4" fill="#1C2029"/><circle cx="8.5" cy="34" r="2.4" fill="#1C2029"/><circle cx="20.5" cy="34" r="2.4" fill="#1C2029"/><circle cx="14.5" cy="61" r="6.4" fill="#1C2029" stroke="#A62012" stroke-width="1.2"/><circle cx="14.5" cy="61" r="3.8" fill="#2B3240"/><circle cx="10.8" cy="80.5" r="3.1" fill="#1C2029" stroke="#942014" stroke-width="1"/><circle cx="10.8" cy="80.5" r="1.4" fill="#495264"/></svg>',
+  sw2L: '<svg viewBox="0 0 28 112" fill="none" aria-hidden="true"><path d="M15 2H26V110H15C7.2 110 2 104.2 2 96.5V15.5C2 7.8 7.2 2 15 2Z" fill="#202530" stroke="#3A4356" stroke-width="1.3"/><rect x="22.8" y="6" width="3.6" height="100" rx="1.4" fill="#00D2FF"/><rect x="23.8" y="22" width="1.6" height="12" rx="0.8" fill="#0C1824"/><rect x="23.8" y="78" width="1.6" height="12" rx="0.8" fill="#0C1824"/><rect x="14.5" y="13" width="5.5" height="2" rx="1" fill="#7D889E"/><circle cx="12.5" cy="33" r="7" fill="#00D2FF"/><circle cx="12.5" cy="33" r="5.4" fill="#131720"/><circle cx="12.5" cy="33" r="3.1" fill="#262D3B"/><circle cx="12.5" cy="55" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="12.5" cy="67" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="6.7" cy="61" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="18.3" cy="61" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><rect x="13.5" y="78" width="5" height="5" rx="1.2" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/></svg>',
+  sw2R: '<svg viewBox="0 0 28 112" fill="none" aria-hidden="true"><path d="M2 2H13C20.8 2 26 7.8 26 15.5V96.5C26 104.2 20.8 110 13 110H2V2Z" fill="#202530" stroke="#3A4356" stroke-width="1.3"/><rect x="1.6" y="6" width="3.6" height="100" rx="1.4" fill="#FF4D6D"/><rect x="2.6" y="22" width="1.6" height="12" rx="0.8" fill="#240C12"/><rect x="2.6" y="78" width="1.6" height="12" rx="0.8" fill="#240C12"/><path d="M8 14H13.5M10.75 11.25V16.75" stroke="#7D889E" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.5" cy="28" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="15.5" cy="40" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="9.7" cy="34" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="21.3" cy="34" r="2.3" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><circle cx="15.5" cy="61" r="7" fill="#FF4D6D"/><circle cx="15.5" cy="61" r="5.4" fill="#131720"/><circle cx="15.5" cy="61" r="3.1" fill="#262D3B"/><circle cx="11.8" cy="78.5" r="2.9" fill="#10131B" stroke="#3A4356" stroke-width="0.9"/><rect x="9.3" y="85.5" width="5" height="5" rx="1.2" fill="#10131B" stroke="#525D73" stroke-width="0.9"/></svg>',
+};
+
+function getJoyconPair(platTheme) {
+  if (platTheme === "sw1") return { left: JOYCON_SVG.sw1L, right: JOYCON_SVG.sw1R };
+  if (platTheme === "sw2") return { left: JOYCON_SVG.sw2L, right: JOYCON_SVG.sw2R };
+  if (platTheme === "dual") return { left: JOYCON_SVG.sw1L, right: JOYCON_SVG.sw2R };
+  return null;
+}
+
+function renderCardJoyconsHtml(platTheme) {
+  const pair = getJoyconPair(platTheme);
+  if (!pair) return "";
+  return `<span class="card-joycon card-joycon-l" aria-hidden="true">${pair.left}</span><span class="card-joycon card-joycon-r" aria-hidden="true">${pair.right}</span>`;
+}
+
 function getCommitPlatformTheme(c) {
   const games = (c && c.affected_games) || [];
   let hasSw2 = false;
@@ -1761,6 +1782,7 @@ function renderNewsCard(c) {
   return `
     <article class="news-card ${c.is_read ? "" : "unread"}" data-card-sha="${esc(c.sha)}" data-card-platform="${platTheme}">
       <span class="card-hold-bar" aria-hidden="true"></span>
+      ${renderCardJoyconsHtml(platTheme)}
       <div class="card-top">
         <div class="pill-row">
           ${c.is_read ? "" : `<span class="pill pill-new">NEW</span>`}
@@ -3263,7 +3285,41 @@ function initCustomSelects(root = document) {
   root.querySelectorAll("select").forEach(enhanceSelect);
 }
 
+let _detailAttachRaf = 0;
+
+function _syncDetailModalJoycons(platTheme) {
+  const shell = $("cardDetailShell");
+  const dialog = $("cardDetailDialog");
+  const jcL = $("cardDetailJoyconL");
+  const jcR = $("cardDetailJoyconR");
+  const theme = platTheme || "core";
+  if (dialog) dialog.dataset.detailPlatform = theme;
+  if (!shell) return;
+  if (_detailAttachRaf) {
+    cancelAnimationFrame(_detailAttachRaf);
+    _detailAttachRaf = 0;
+  }
+  shell.classList.remove("is-attached");
+  shell.dataset.detailPlatform = theme;
+  const pair = getJoyconPair(theme);
+  if (jcL) jcL.innerHTML = pair ? pair.left : "";
+  if (jcR) jcR.innerHTML = pair ? pair.right : "";
+  if (pair) {
+    void shell.offsetWidth;
+    _detailAttachRaf = requestAnimationFrame(() => {
+      _detailAttachRaf = 0;
+      shell.classList.add("is-attached");
+    });
+  }
+}
+
 function closeCardDetailModal() {
+  if (_detailAttachRaf) {
+    cancelAnimationFrame(_detailAttachRaf);
+    _detailAttachRaf = 0;
+  }
+  const shell = $("cardDetailShell");
+  if (shell) shell.classList.remove("is-attached");
   const modal = $("cardDetailModal");
   if (modal) modal.classList.add("hidden");
 }
@@ -3392,6 +3448,7 @@ ${esc(c.subject)}${c.body ? "\n\n" + esc(c.body) : ""}</pre>
 
   body.scrollTop = 0;
   modal.classList.remove("hidden");
+  _syncDetailModalJoycons(platTheme);
 
   if (!cachedFiles && totalFiles > 0) {
     try {
@@ -3489,6 +3546,7 @@ function openGameDetailModal(grpKey) {
 
   body.scrollTop = 0;
   modal.classList.remove("hidden");
+  _syncDetailModalJoycons(platTheme);
 }
 
 function initCardHoldDeepDive() {
@@ -3560,7 +3618,7 @@ function initCardHoldDeepDive() {
 
   if (closeBtn) closeBtn.addEventListener("click", closeCardDetailModal);
   modal.addEventListener("click", (e) => {
-    if (e.target === modal) {
+    if (e.target === modal || e.target === $("cardDetailShell")) {
       closeCardDetailModal();
       return;
     }
