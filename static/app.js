@@ -1,6 +1,7 @@
 const state = {
   tab: "all", // all | games | watchlist | shader
   viewMode: "card", // card | grid
+  mobileChromeCollapsed: false,
   search: "",
   selectedGame: "",
   unreadOnly: false,
@@ -55,6 +56,43 @@ function isMobileViewport() {
 
 function getEffectiveViewMode() {
   return isMobileViewport() ? "card" : state.viewMode;
+}
+
+const TAB_LABELS = {
+  all: "All News",
+  games: "By Game",
+  watchlist: "My Games",
+  shader: "Shader & Core",
+};
+
+function syncMobileChromeUi() {
+  const page = document.querySelector(".page");
+  const collapsed = Boolean(state.mobileChromeCollapsed && isMobileViewport());
+  if (page) page.classList.toggle("is-chrome-collapsed", collapsed);
+
+  const toggleBtn = $("mobileChromeToggleBtn");
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-expanded", String(!collapsed));
+    const label = collapsed ? "Expand header & filters" : "Collapse header & filters";
+    toggleBtn.title = label;
+    toggleBtn.setAttribute("aria-label", label);
+  }
+
+  const pill = $("mobileCollapsedPill");
+  if (pill) {
+    const base = TAB_LABELS[state.tab] || "All News";
+    const activeCount = countSecondaryFilters() + (state.search.trim() ? 1 : 0) + (state.platformFilter !== "All" ? 1 : 0);
+    pill.textContent = activeCount > 0 ? `${base} · ${activeCount}` : base;
+  }
+  requestAnimationFrame(refreshScrollMetrics);
+}
+
+function setMobileChromeCollapsed(collapsed) {
+  state.mobileChromeCollapsed = Boolean(collapsed);
+  try {
+    localStorage.setItem("nx_mobile_chrome_collapsed", state.mobileChromeCollapsed ? "1" : "0");
+  } catch (_) {}
+  syncMobileChromeUi();
 }
 
 const TG_MODE_HINTS = {
@@ -507,6 +545,7 @@ function renderAll() {
   renderTrackedPills();
   renderTabCounts();
   renderFilterStrip();
+  syncMobileChromeUi();
   renderMainContent();
   renderParallaxCovers();
   requestAnimationFrame(refreshScrollMetrics);
@@ -2659,6 +2698,25 @@ function initThemeToggle() {
   }
 }
 
+function initMobileChrome() {
+  try {
+    state.mobileChromeCollapsed = localStorage.getItem("nx_mobile_chrome_collapsed") === "1";
+  } catch (_) {}
+  const toggleBtn = $("mobileChromeToggleBtn");
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      setMobileChromeCollapsed(!state.mobileChromeCollapsed);
+    });
+  }
+  const pill = $("mobileCollapsedPill");
+  if (pill) {
+    pill.addEventListener("click", () => {
+      setMobileChromeCollapsed(false);
+    });
+  }
+  syncMobileChromeUi();
+}
+
 function initViewMode() {
   try {
     const saved = localStorage.getItem("nx_view_mode");
@@ -2670,6 +2728,7 @@ function initViewMode() {
     const mq = window.matchMedia("(max-width: 680px)");
     const onBreakpoint = () => {
       syncFilterControls();
+      syncMobileChromeUi();
       if (state.loaded) {
         renderMainContent();
         requestAnimationFrame(refreshScrollMetrics);
@@ -2685,6 +2744,7 @@ function initViewMode() {
 (async function init() {
   initThemeToggle();
   initViewMode();
+  initMobileChrome();
   initParallaxBg();
   wireEvents();
   await loadFeed();
