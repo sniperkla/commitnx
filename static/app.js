@@ -25,6 +25,14 @@ const state = {
     has_chat_id: false,
     chat_hint: "",
   },
+  ai: {
+    provider: "openrouter",
+    endpoint: "https://openrouter.ai/api/v1/chat/completions",
+    model: "openrouter/free",
+    has_key: false,
+    key_hint: "",
+    configured: false,
+  },
   auth: {
     authenticated: false,
     username: "",
@@ -40,9 +48,20 @@ const MAX_VISIBLE_GAME_PILLS = 6;
 const EXTRA_GAMES_CHUNK = 50;
 const GAME_CARD_VISIBLE_UPDATES = 3;
 
+const AI_PRESETS = {
+  openrouter: { name: "OpenRouter", badge: "300+ models", endpoint: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free", keyPlaceholder: "sk-or-v1-... (encrypted at rest)", keyOptional: false },
+  openai: { name: "OpenAI", badge: "GPT-4o / o3", endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", keyPlaceholder: "sk-... (encrypted at rest)", keyOptional: false },
+  gemini: { name: "Google Gemini", badge: "Gemini 2.5", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash", keyPlaceholder: "AIza... (encrypted at rest)", keyOptional: false },
+  groq: { name: "Groq", badge: "Ultra-fast", endpoint: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile", keyPlaceholder: "gsk_... (encrypted at rest)", keyOptional: false },
+  deepseek: { name: "DeepSeek", badge: "V3 / R1", endpoint: "https://api.deepseek.com/chat/completions", model: "deepseek-chat", keyPlaceholder: "sk-... (encrypted at rest)", keyOptional: false },
+  ollama: { name: "Ollama (Local)", badge: "Local · No key", endpoint: "http://localhost:11434/v1/chat/completions", model: "llama3.2", keyPlaceholder: "Optional for local Ollama", keyOptional: true },
+  custom: { name: "Custom", badge: "OpenAI-compat", endpoint: "", model: "", keyPlaceholder: "API key (encrypted at rest)", keyOptional: false },
+};
+
 let pollTimer = null;
 let commitMap = new Map();
 let commitFilesCache = new Map();
+let gameAiCache = new Map();
 let gamesRegistryPromise = null;
 const $ = (id) => document.getElementById(id);
 
@@ -56,6 +75,8 @@ const ICO = {
   chevLeft: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
   chevRight: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
   ext: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+  spark: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>',
+  refresh: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
 };
 
 function esc(str) {
@@ -255,6 +276,7 @@ async function loadFeed() {
     state.digest = data.digest || null;
     state.settings = data.settings || {};
     state.telegram = data.telegram || state.telegram;
+    state.ai = data.ai || state.ai;
     state.auth = data.auth || state.auth;
     state.syncing = Boolean(data.syncing);
     state.lastSyncResult = data.last_sync_result || null;
@@ -878,6 +900,170 @@ function renderGameUpdateRow(c) {
   `;
 }
 
+function renderAiMarkdown(md) {
+  const lines = String(md || "").split(/\r?\n/);
+  const out = [];
+  let inList = false;
+  const fmtInline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      if (inList) {
+        out.push("</ul>");
+        inList = false;
+      }
+      continue;
+    }
+    const h = line.match(/^#{1,4}\s+(.+)$/);
+    if (h) {
+      if (inList) {
+        out.push("</ul>");
+        inList = false;
+      }
+      out.push(`<h4>${fmtInline(h[1])}</h4>`);
+      continue;
+    }
+    const b = line.match(/^[-*•]\s+(.+)$/);
+    if (b) {
+      if (!inList) {
+        out.push("<ul>");
+        inList = true;
+      }
+      out.push(`<li>${fmtInline(b[1])}</li>`);
+      continue;
+    }
+    if (inList) {
+      out.push("</ul>");
+      inList = false;
+    }
+    out.push(`<p>${fmtInline(line)}</p>`);
+  }
+  if (inList) out.push("</ul>");
+  return out.join("");
+}
+
+function renderAiBoxInner(tid, res) {
+  const filesList = (res.files_analyzed || []).length
+    ? `<div class="game-ai-files">Analyzed: ${esc(res.files_analyzed.join(", "))}</div>`
+    : "";
+  return `
+    <div class="game-ai-header">
+      <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
+      <div class="game-ai-meta">
+        <span class="pill pill-cat">${esc(res.model || state.ai.model || "AI")}</span>
+        <button type="button" class="btn-link" data-ai-refresh="${esc(tid)}">${ICO.refresh}<span>Regenerate</span></button>
+        <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
+      </div>
+    </div>
+    <div class="ai-md">${renderAiMarkdown(res.summary)}</div>
+    ${filesList}
+  `;
+}
+
+function renderCachedAiBox(tid) {
+  const up = (tid || "").toUpperCase();
+  const cached = gameAiCache.get(up);
+  if (cached) {
+    return `<div class="game-ai-box" data-ai-box="${esc(up)}">${renderAiBoxInner(up, cached)}</div>`;
+  }
+  return `<div class="game-ai-box hidden" data-ai-box="${esc(up)}"></div>`;
+}
+
+async function runGameAiSummary(tid, box, force = false) {
+  const up = tid.toUpperCase();
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="game-ai-header">
+      <span class="game-ai-title">${ICO.spark}<span>Reading dm/games/${esc(up)} &amp; analyzing with ${esc(state.ai.model || "AI")}…</span></span>
+    </div>
+    <div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div>
+  `;
+  try {
+    const res = await apiPost(`/api/game-ai-summary/${encodeURIComponent(up)}`, { force });
+    if (!res.ok) {
+      if (res.code === "AI_NOT_CONFIGURED") {
+        box.classList.add("hidden");
+        openSettingsModal("ai");
+        return;
+      }
+      box.innerHTML = `
+        <div class="game-ai-header">
+          <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
+          <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
+        </div>
+        <div class="muted">${esc(res.error || "Could not generate AI summary.")}</div>
+      `;
+      return;
+    }
+    gameAiCache.set(up, res);
+    box.innerHTML = renderAiBoxInner(up, res);
+  } catch (err) {
+    box.innerHTML = `
+      <div class="game-ai-header">
+        <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
+        <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
+      </div>
+      <div class="muted">AI request failed: ${esc(err.message)}</div>
+    `;
+  }
+}
+
+function openSettingsModal(focusSection = "") {
+  const s = state.settings || {};
+  const tg = state.telegram || {};
+  const ai = state.ai || {};
+  const isAdmin = state.auth.role === "admin";
+
+  $("encBadgeText").textContent = `${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
+
+  const prov = AI_PRESETS[ai.provider] ? ai.provider : "openrouter";
+  const preset = AI_PRESETS[prov];
+  $("setAiProvider").value = prov;
+  $("aiPresetBadge").textContent = preset.badge;
+  $("setAiModel").value = ai.model || preset.model;
+  $("setAiEndpoint").value = ai.endpoint || preset.endpoint;
+  $("setAiKey").value = "";
+  $("setAiKey").placeholder = ai.has_key
+    ? `Saved (${ai.key_hint || "encrypted"}) — leave blank to keep`
+    : preset.keyPlaceholder;
+  $("testAiStatus").textContent = focusSection === "ai" && !ai.configured
+    ? "Add your API key and click Save to enable AI summaries."
+    : "";
+
+  $("setTgEnabled").checked = Boolean(tg.enabled);
+  $("setTgMode").value = tg.mode || "priority";
+  $("setTgToken").value = "";
+  $("setTgToken").placeholder = tg.has_token
+    ? "Saved (encrypted) — leave blank to keep"
+    : "123456:ABC-DEF... (from @BotFather)";
+  $("setTgChat").value = "";
+  $("setTgChat").placeholder = tg.has_chat_id
+    ? `Saved (${tg.chat_hint || "encrypted"}) — leave blank to keep`
+    : "e.g. 123456789 or -100...";
+  $("testTgStatus").textContent = "";
+
+  $("adminRepoSection").classList.toggle("hidden", !isAdmin);
+  $("refreshGamesBtn").classList.toggle("hidden", !isAdmin);
+  $("backfill7dBtn").classList.toggle("hidden", !isAdmin);
+  if (isAdmin) {
+    $("setRepo").value = s.repo || "seedds/nxnative";
+    $("setBranch").value = s.branch || "main";
+    $("setToken").value = "";
+    $("setToken").placeholder = s.has_token
+      ? "Saved (encrypted) — leave blank to keep"
+      : "ghp_... (unlocks 5,000 req/hr)";
+    $("setPoll").value = s.poll_minutes || "10";
+  }
+
+  $("settingsModal").classList.remove("hidden");
+  if (focusSection === "ai") {
+    $("setAiKey").focus();
+  }
+}
+
 function renderGameGroupCard(grp) {
   const tracked = isGameTracked(grp.name, grp.title_id);
   const totalUpdates = grp.commits.length;
@@ -921,6 +1107,11 @@ function renderGameGroupCard(grp) {
         <div class="game-group-actions">
           ${
             hasTid
+              ? `<button type="button" class="btn btn-sm btn-soft" data-ai-summary="${esc(grp.title_id)}" title="Analyze dm/games/${esc(grp.title_id.toUpperCase())} with your BYOK AI">${ICO.spark}<span>AI Summary</span></button>`
+              : ""
+          }
+          ${
+            hasTid
               ? `<a class="btn btn-sm btn-ghost" href="${esc(safeHttpsUrl(gameRepoUrl))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(grp.title_id.toUpperCase())} folder on GitHub"><span>GitHub</span>${ICO.ext}</a>`
               : ""
           }
@@ -944,6 +1135,7 @@ function renderGameGroupCard(grp) {
           >${ICO.chevDown}<span>Collapse</span></button>
         </div>
       </div>
+      ${hasTid ? renderCachedAiBox(grp.title_id) : ""}
       <div class="game-group-body">
         ${bodyHtml}
       </div>
@@ -1328,6 +1520,30 @@ function wireEvents() {
       }
       return;
     }
+    if (target.dataset.aiSummary || target.dataset.aiRefresh) {
+      const tid = (target.dataset.aiSummary || target.dataset.aiRefresh).toUpperCase();
+      const force = Boolean(target.dataset.aiRefresh);
+      requireLoginOrRun(() => {
+        if (!state.ai.configured) {
+          openSettingsModal("ai");
+          return;
+        }
+        const card = target.closest(".game-group-card");
+        const box = card ? card.querySelector(`[data-ai-box="${tid}"]`) : null;
+        if (!box) return;
+        if (!force && !box.classList.contains("hidden") && gameAiCache.has(tid)) {
+          box.classList.add("hidden");
+          return;
+        }
+        runGameAiSummary(tid, box, force);
+      });
+      return;
+    }
+    if (target.dataset.aiClose) {
+      const box = target.closest(".game-ai-box");
+      if (box) box.classList.add("hidden");
+      return;
+    }
     if (target.dataset.loadHistory) {
       const tid = target.dataset.loadHistory;
       const card = target.closest(".game-group-card");
@@ -1571,41 +1787,38 @@ function wireEvents() {
     });
   });
 
-  // Settings Modal (Telegram for all users; Repo config for admin only)
+  // Settings Modal (BYOK AI + Telegram for all users; Repo config for admin only)
   $("settingsBtn").addEventListener("click", () => {
-    requireLoginOrRun(() => {
-      const s = state.settings || {};
-      const tg = state.telegram || {};
-      const isAdmin = state.auth.role === "admin";
+    requireLoginOrRun(() => openSettingsModal());
+  });
 
-      $("encBadgeText").textContent = `${s.encryption || "AES-256-GCM"} Encrypted Secrets`;
-      $("setTgEnabled").checked = Boolean(tg.enabled);
-      $("setTgMode").value = tg.mode || "priority";
-      $("setTgToken").value = "";
-      $("setTgToken").placeholder = tg.has_token
-        ? "Saved (encrypted) — leave blank to keep"
-        : "123456:ABC-DEF... (from @BotFather)";
-      $("setTgChat").value = "";
-      $("setTgChat").placeholder = tg.has_chat_id
-        ? `Saved (${tg.chat_hint || "encrypted"}) — leave blank to keep`
-        : "e.g. 123456789 or -100...";
-      $("testTgStatus").textContent = "";
+  $("setAiProvider").addEventListener("change", () => {
+    const p = $("setAiProvider").value;
+    const preset = AI_PRESETS[p] || AI_PRESETS.custom;
+    $("aiPresetBadge").textContent = preset.badge;
+    if (p !== "custom") {
+      $("setAiEndpoint").value = preset.endpoint;
+      $("setAiModel").value = preset.model;
+    }
+    const ai = state.ai || {};
+    $("setAiKey").placeholder = ai.has_key && p === ai.provider
+      ? `Saved (${ai.key_hint || "encrypted"}) — leave blank to keep`
+      : preset.keyPlaceholder;
+    $("testAiStatus").textContent = "";
+  });
 
-      $("adminRepoSection").classList.toggle("hidden", !isAdmin);
-      $("refreshGamesBtn").classList.toggle("hidden", !isAdmin);
-      $("backfill7dBtn").classList.toggle("hidden", !isAdmin);
-      if (isAdmin) {
-        $("setRepo").value = s.repo || "seedds/nxnative";
-        $("setBranch").value = s.branch || "main";
-        $("setToken").value = "";
-        $("setToken").placeholder = s.has_token
-          ? "Saved (encrypted) — leave blank to keep"
-          : "ghp_... (unlocks 5,000 req/hr)";
-        $("setPoll").value = s.poll_minutes || "10";
-      }
-
-      $("settingsModal").classList.remove("hidden");
+  $("testAiBtn").addEventListener("click", async () => {
+    $("testAiStatus").textContent = "Testing…";
+    const keyVal = $("setAiKey").value.trim();
+    const res = await apiPost("/api/ai/test", {
+      provider: $("setAiProvider").value,
+      endpoint: $("setAiEndpoint").value.trim(),
+      model: $("setAiModel").value.trim(),
+      api_key: keyVal ? keyVal : "__KEEP__",
     });
+    $("testAiStatus").innerHTML = res.ok
+      ? `${ICO.check} <span>${esc(res.message || "Connected")}</span>`
+      : `${ICO.x} <span>${esc(res.message || res.error)}</span>`;
   });
 
   $("closeSettingsBtn").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
@@ -1628,9 +1841,21 @@ function wireEvents() {
 
   $("settingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const aiKeyVal = $("setAiKey").value.trim();
+    const aiRes = await apiPost("/api/ai/settings", {
+      provider: $("setAiProvider").value,
+      endpoint: $("setAiEndpoint").value.trim(),
+      model: $("setAiModel").value.trim(),
+      api_key: aiKeyVal ? aiKeyVal : "__KEEP__",
+    });
+    if (!aiRes.ok) {
+      $("testAiStatus").innerHTML = `${ICO.x} <span>${esc(aiRes.error || "Failed to save AI settings.")}</span>`;
+      return;
+    }
+    gameAiCache.clear();
+
     const tgTokenVal = $("setTgToken").value.trim();
     const tgChatVal = $("setTgChat").value.trim();
-
     const tgRes = await apiPost("/api/telegram/settings", {
       enabled: $("setTgEnabled").checked,
       mode: $("setTgMode").value,

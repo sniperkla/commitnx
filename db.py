@@ -148,6 +148,16 @@ def init_db() -> None:
                     updated_at TEXT NOT NULL,
                     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
                 );
+
+                CREATE TABLE IF NOT EXISTS user_ai_settings (
+                    user_id INTEGER PRIMARY KEY,
+                    provider TEXT DEFAULT 'openrouter',
+                    endpoint TEXT DEFAULT '',
+                    model TEXT DEFAULT 'openrouter/free',
+                    api_key_enc TEXT DEFAULT '',
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
                 """
             )
 
@@ -477,6 +487,80 @@ def get_all_enabled_telegram_subscribers() -> list[dict]:
                     }
                 )
             return subs
+        finally:
+            conn.close()
+
+
+# ---- Per-User Encrypted AI (BYOK) Settings ----
+
+def get_user_ai_settings(user_id: int, decrypt: bool = True) -> dict:
+    with _lock:
+        conn = get_conn()
+        try:
+            row = conn.execute(
+                "SELECT provider, endpoint, model, api_key_enc FROM user_ai_settings WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+            if not row:
+                return {
+                    "provider": "openrouter",
+                    "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+                    "model": "openrouter/free",
+                    "api_key": "",
+                    "has_key": False,
+                    "key_hint": "",
+                }
+            api_key = ""
+            if decrypt and row["api_key_enc"]:
+                try:
+                    api_key = crypto_util.decrypt_secret(row["api_key_enc"], aad=f"ai:{user_id}:api_key")
+                except Exception:
+                    api_key = ""
+            return {
+                "provider": (row["provider"] or "openrouter").strip().lower(),
+                "endpoint": (row["endpoint"] or "").strip(),
+                "model": (row["model"] or "").strip(),
+                "api_key": api_key,
+                "has_key": bool(row["api_key_enc"]),
+                "key_hint": crypto_util.mask_value(api_key) if (decrypt and api_key) else "",
+            }
+        finally:
+            conn.close()
+
+
+def update_user_ai_settings(
+    user_id: int,
+    provider: str,
+    endpoint: str,
+    model: str,
+    api_key: str | None = None,
+) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    with _lock:
+        conn = get_conn()
+        try:
+            existing = conn.execute(
+                "SELECT api_key_enc FROM user_ai_settings WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+            key_enc = existing["api_key_enc"] if existing else ""
+            if api_key is not None:
+                key_enc = crypto_util.encrypt_secret(api_key, aad=f"ai:{user_id}:api_key") if api_key else ""
+
+            conn.execute(
+                """
+                INSERT INTO user_ai_settings (user_id, provider, endpoint, model, api_key_enc, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    provider = excluded.provider,
+                    endpoint = excluded.endpoint,
+                    model = excluded.model,
+                    api_key_enc = excluded.api_key_enc,
+                    updated_at = excluded.updated_at
+                """,
+                (user_id, provider.strip().lower(), endpoint.strip(), model.strip(), key_enc, now),
+            )
+            conn.commit()
         finally:
             conn.close()
 

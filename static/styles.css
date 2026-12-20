@@ -1341,3 +1341,103 @@ body {
     border-radius: 11px;
   }
 }
+
+/* BYOK AI Settings & Game Summary Panel */
+.settings-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-preset-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--purple);
+  background: var(--purple-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.game-ai-box {
+  margin-bottom: 12px;
+  padding: 13px 15px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--blue);
+  border-radius: 12px;
+}
+
+.game-ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.game-ai-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.game-ai-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-md {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.ai-md h4 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: var(--text-2);
+}
+
+.ai-md h4:first-child {
+  margin-top: 0;
+}
+
+.ai-md p {
+  margin: 0 0 6px;
+}
+
+.ai-md ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.ai-md li {
+  margin-bottom: 3px;
+}
+
+.ai-md code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.game-ai-files {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-2);
+}

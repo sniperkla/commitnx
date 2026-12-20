@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
   <meta name="theme-color" content="#0071e3" />
   <meta name="nx-app-token" content="__NX_APP_TOKEN__" />
-  <link rel="stylesheet" href="/styles.css?v=18" />
+  <link rel="stylesheet" href="/styles.css?v=19" />
 </head>
 <body>
   <div class="page">
@@ -36,7 +36,7 @@
           <svg class="ui-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="5"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/></svg>
           <span class="icon-badge hidden" id="myGamesIconBadge">0</span>
         </button>
-        <button class="btn-icon hidden" id="settingsBtn" title="Telegram Alerts &amp; Settings" aria-label="Telegram Alerts &amp; Settings">
+        <button class="btn-icon hidden" id="settingsBtn" title="Alerts, AI &amp; Settings" aria-label="Alerts, AI &amp; Settings">
           <svg class="ui-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 4.5L2.8 11.7c-.8.3-.8 1.4 0 1.7l4.7 1.6 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.6 3.4c.6.4 1.5.1 1.7-.7L22.5 5.6c.2-.9-.4-1.5-1-1.1z"/><path d="M7.5 15l10-7.5"/></svg>
         </button>
         <button class="btn btn-soft" id="authBtn">Sign In</button>
@@ -220,7 +220,7 @@
     <div class="modal modal-wide">
       <div class="modal-header">
         <div>
-          <h3>Telegram Alerts &amp; Settings</h3>
+          <h3>Alerts, AI &amp; Settings</h3>
           <span class="enc-badge" id="encBadge">
             <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             <span id="encBadgeText">AES-256-GCM Encrypted Secrets</span>
@@ -231,6 +231,42 @@
         </button>
       </div>
       <form id="settingsForm" class="modal-body">
+        <div class="settings-section" id="aiSettingsSection">
+          <div class="settings-section-head">
+            <h4>AI Game Summary (BYOK)</h4>
+            <span class="ai-preset-badge" id="aiPresetBadge">300+ models</span>
+          </div>
+          <label class="field">
+            <span>AI Provider</span>
+            <select id="setAiProvider">
+              <option value="openrouter">OpenRouter — 300+ models</option>
+              <option value="openai">OpenAI — GPT-4o / o3</option>
+              <option value="gemini">Google Gemini — Gemini 2.5</option>
+              <option value="groq">Groq — Ultra-fast</option>
+              <option value="deepseek">DeepSeek — V3 / R1</option>
+              <option value="ollama">Ollama (Local) — No key required</option>
+              <option value="custom">Custom — OpenAI-compatible endpoint</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Model</span>
+            <input type="text" id="setAiModel" placeholder="openrouter/free" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>API Endpoint</span>
+            <input type="url" id="setAiEndpoint" placeholder="https://openrouter.ai/api/v1/chat/completions" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>API Key</span>
+            <input type="password" id="setAiKey" placeholder="sk-or-v1-... (encrypted at rest)" autocomplete="off" />
+            <small id="aiKeyHint">Encrypted with AES-256-GCM bound to your account. Leave blank to keep saved key.</small>
+          </label>
+          <div class="inline-row">
+            <button type="button" class="btn btn-soft btn-sm" id="testAiBtn">Test Connection</button>
+            <span class="muted" id="testAiStatus"></span>
+          </div>
+        </div>
+
         <div class="settings-section">
           <h4>My Telegram Alerts</h4>
           <label class="switch-label">
@@ -296,6 +332,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=21"></script>
+  <script src="/app.js?v=22"></script>
 </body>
 </html>

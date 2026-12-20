@@ -16,6 +16,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import ai_summary
 import crypto_util
 import db
 import game_icons
@@ -41,12 +42,15 @@ _rate_lock = threading.Lock()
 _login_failures: dict[str, list[float]] = {}
 _register_attempts: dict[str, list[float]] = {}
 _history_requests: dict[str, list[float]] = {}
+_ai_requests: dict[str, list[float]] = {}
 LOGIN_MAX_FAILS = 5
 LOGIN_WINDOW_SEC = 15 * 60
 REGISTER_MAX_ATTEMPTS = 5
 REGISTER_WINDOW_SEC = 60 * 60
 HISTORY_MAX_REQS = 15
 HISTORY_WINDOW_SEC = 60
+AI_MAX_REQS = 10
+AI_WINDOW_SEC = 60
 
 
 def _check_rate_limit(store: dict[str, list[float]], ip: str, limit: int, window: int) -> tuple[bool, int]:
@@ -504,6 +508,23 @@ class NewsHandler(BaseHTTPRequestHandler):
                 "chat_hint": user_tg["chat_hint"],
             }
 
+            user_ai = db.get_user_ai_settings(uid, decrypt=True) if uid else {
+                "provider": "openrouter",
+                "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+                "model": "openrouter/free",
+                "has_key": False,
+                "key_hint": "",
+            }
+            ai_key_opt = bool(ai_summary.AI_PRESETS.get(user_ai["provider"], {}).get("key_optional"))
+            safe_ai = {
+                "provider": user_ai["provider"],
+                "endpoint": user_ai["endpoint"],
+                "model": user_ai["model"],
+                "has_key": bool(user_ai["has_key"]),
+                "key_hint": user_ai["key_hint"],
+                "configured": bool(user_ai["endpoint"] and user_ai["model"] and (user_ai["has_key"] or ai_key_opt)),
+            }
+
             self._send_json(
                 {
                     "commits": commits,
@@ -511,6 +532,7 @@ class NewsHandler(BaseHTTPRequestHandler):
                     "watchlist": watchlist,
                     "settings": safe_settings,
                     "telegram": safe_telegram,
+                    "ai": safe_ai,
                     "auth": {
                         "authenticated": bool(sess),
                         "username": sess["username"] if sess else "",
@@ -734,6 +756,77 @@ class NewsHandler(BaseHTTPRequestHandler):
                 "Your bot token &amp; chat ID are stored encrypted at rest.",
             )
             self._send_json({"ok": ok, "message": msg}, status=200 if ok else 400)
+            return
+
+        if path == "/api/ai/settings":
+            sess = self._require_auth()
+            if not sess:
+                return
+            provider = str(body.get("provider") or "openrouter").strip().lower()
+            if provider not in ai_summary.AI_PRESETS:
+                provider = "custom"
+            endpoint_raw = str(body.get("endpoint") or "").strip()
+            model = str(body.get("model") or "").strip()[:120]
+            api_key = body.get("api_key")
+            if api_key == "__KEEP__":
+                api_key = None
+            elif api_key is not None:
+                api_key = str(api_key).strip()
+
+            if endpoint_raw:
+                ok_url, norm_or_err = ai_summary.validate_endpoint_url(endpoint_raw)
+                if not ok_url:
+                    self._send_json({"ok": False, "error": norm_or_err}, status=400)
+                    return
+                endpoint_clean = norm_or_err
+            else:
+                endpoint_clean = ""
+
+            db.update_user_ai_settings(
+                sess["user_id"],
+                provider=provider,
+                endpoint=endpoint_clean,
+                model=model,
+                api_key=api_key,
+            )
+            self._send_json({"ok": True})
+            return
+
+        if path == "/api/ai/test":
+            sess = self._require_auth()
+            if not sess:
+                return
+            cur = db.get_user_ai_settings(sess["user_id"], decrypt=True)
+            provider = str(body.get("provider") or cur["provider"] or "openrouter").strip().lower()
+            endpoint = str(body.get("endpoint") or cur["endpoint"] or "").strip()
+            model = str(body.get("model") or cur["model"] or "").strip()
+            api_key = (body.get("api_key") or "").strip()
+            if not api_key or api_key == "__KEEP__":
+                api_key = cur["api_key"]
+            ok, msg = ai_summary.test_ai_connection(endpoint, api_key, model, provider=provider)
+            self._send_json({"ok": ok, "message": msg}, status=200 if ok else 400)
+            return
+
+        if path.startswith("/api/game-ai-summary/"):
+            sess = self._require_auth()
+            if not sess:
+                return
+            ip = self._client_ip()
+            allowed, retry_after = _check_rate_limit(_ai_requests, ip, AI_MAX_REQS, AI_WINDOW_SEC)
+            if not allowed:
+                self._send_json(
+                    {"ok": False, "error": f"AI summary rate limit reached. Try again in {retry_after}s."},
+                    status=429,
+                    extra_headers=[("Retry-After", str(retry_after))],
+                )
+                return
+            _record_rate_event(_ai_requests, ip, AI_WINDOW_SEC)
+            tid = path[len("/api/game-ai-summary/"):].strip()
+            force = bool(body.get("force", False))
+            ai_cfg = db.get_user_ai_settings(sess["user_id"], decrypt=True)
+            res = ai_summary.summarize_game(sess["user_id"], tid, ai_cfg, force_refresh=force)
+            status_code = 200 if res.get("ok") else (400 if res.get("code") == "AI_NOT_CONFIGURED" else 502)
+            self._send_json(res, status=status_code)
             return
 
         # ---- Shared Repo Sync & Admin Settings ----
