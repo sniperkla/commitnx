@@ -1,5 +1,6 @@
 const state = {
   tab: "all", // all | games | watchlist | shader
+  viewMode: "card", // card | grid
   search: "",
   selectedGame: "",
   unreadOnly: false,
@@ -661,6 +662,16 @@ function syncFilterControls() {
     badge.classList.toggle("hidden", secCount === 0);
   }
   $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
+  const viewPills = $("viewModePills");
+  if (viewPills) {
+    viewPills.querySelectorAll("[data-view-mode]").forEach((btn) => {
+      const active = btn.dataset.viewMode === state.viewMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+  const main = $("mainContent");
+  if (main) main.dataset.viewMode = state.viewMode;
   const plat = state.platformFilter || "All";
   const bg = $("nxParallaxBg");
   if (bg) bg.dataset.bgPlatform = plat;
@@ -833,7 +844,7 @@ function renderPaginatedList(container, mode, items) {
 
   let itemsHtml = "";
   if (mode === "games") {
-    itemsHtml = slice.map(renderGameGroupCard).join("");
+    itemsHtml = `<div class="games-grid-wrap">${slice.map(renderGameGroupCard).join("")}</div>`;
   } else {
     let lastBucket = "";
     const parts = [];
@@ -850,6 +861,7 @@ function renderPaginatedList(container, mode, items) {
     itemsHtml = parts.join("");
   }
 
+  container.dataset.viewMode = state.viewMode;
   const noun = mode === "games" ? "games" : "updates";
   container.innerHTML =
     itemsHtml + renderPaginationBar(state.page, totalPages, total, startIdx, endIdx, noun);
@@ -1920,6 +1932,23 @@ function wireEvents() {
     renderAll();
   });
 
+  const viewPills = $("viewModePills");
+  if (viewPills) {
+    viewPills.querySelectorAll("[data-view-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.dataset.viewMode === "grid" ? "grid" : "card";
+        if (state.viewMode === nextMode) return;
+        state.viewMode = nextMode;
+        try {
+          localStorage.setItem("nx_view_mode", nextMode);
+        } catch (_) {}
+        syncFilterControls();
+        syncReadMoreButtons($("mainContent"));
+        requestAnimationFrame(refreshScrollMetrics);
+      });
+    });
+  }
+
   $("clearFilterBtn").addEventListener("click", () => {
     state.selectedGame = "";
     state.page = 1;
@@ -2400,7 +2429,67 @@ function initParallaxBg() {
   apply();
 }
 
+function getEffectiveTheme() {
+  const explicit = document.documentElement.dataset.theme;
+  if (explicit === "dark" || explicit === "light") return explicit;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function syncThemeUi() {
+  const isDark = getEffectiveTheme() === "dark";
+  const btn = $("themeToggleBtn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(isDark));
+    const label = isDark ? "Switch to light mode" : "Switch to dark mode";
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.content = isDark ? "#08090f" : "#eef1f7";
+  }
+}
+
+function setTheme(mode) {
+  document.documentElement.dataset.theme = mode;
+  try {
+    localStorage.setItem("nx_theme", mode);
+  } catch (_) {}
+  syncThemeUi();
+}
+
+function initThemeToggle() {
+  syncThemeUi();
+  const btn = $("themeToggleBtn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      setTheme(getEffectiveTheme() === "dark" ? "light" : "dark");
+    });
+  }
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if (!document.documentElement.dataset.theme) syncThemeUi();
+    };
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+    }
+  }
+}
+
+function initViewMode() {
+  try {
+    const saved = localStorage.getItem("nx_view_mode");
+    if (saved === "grid" || saved === "card") {
+      state.viewMode = saved;
+    }
+  } catch (_) {}
+  syncFilterControls();
+}
+
 (async function init() {
+  initThemeToggle();
+  initViewMode();
   initParallaxBg();
   wireEvents();
   await loadFeed();

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #eef1f7;
   --card: #ffffff;
   --card-glass: rgba(255, 255, 255, 0.82);
@@ -29,8 +30,40 @@
   --nx-motif-opacity: 0.52;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #08090f;
+  --card: #151821;
+  --card-glass: rgba(20, 23, 32, 0.76);
+  --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --card-soft: #1d212d;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #f3f4f6;
+  --text-2: #9ca3af;
+  --blue: #3b9eff;
+  --blue-soft: rgba(59, 158, 255, 0.16);
+  --purple: #c084fc;
+  --purple-soft: rgba(192, 132, 252, 0.16);
+  --amber: #fbbf24;
+  --amber-soft: rgba(251, 191, 36, 0.14);
+  --green: #4ade80;
+  --green-soft: rgba(74, 222, 128, 0.14);
+  --red: #f87171;
+  --red-soft: rgba(248, 113, 113, 0.15);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.42);
+  --skel-base: #262a33;
+  --skel-shine: #323744;
+  --nx-grid-dot: rgba(255, 255, 255, 0.07);
+  --nx-frame: rgba(243, 244, 246, 0.32);
+  --nx-frame-soft: rgba(243, 244, 246, 0.15);
+  --nx-orb-opacity: 0.38;
+  --nx-console-opacity: 0.52;
+  --nx-motif-opacity: 0.54;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #08090f;
     --card: #151821;
     --card-glass: rgba(20, 23, 32, 0.76);
@@ -536,8 +569,12 @@ body {
   animation: nx-cover-float 7.5s ease-in-out infinite alternate;
 }
 
+:root[data-theme="dark"] .nx-cover-card {
+  opacity: 0.5;
+}
+
 @media (prefers-color-scheme: dark) {
-  .nx-cover-card {
+  :root:not([data-theme="light"]) .nx-cover-card {
     opacity: 0.5;
   }
 }
@@ -553,8 +590,12 @@ body {
     border-color 0.28s ease;
 }
 
+:root[data-theme="dark"] .nx-cover-inner {
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
+}
+
 @media (prefers-color-scheme: dark) {
-  .nx-cover-inner {
+  :root:not([data-theme="light"]) .nx-cover-inner {
     box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
   }
 }
@@ -987,8 +1028,15 @@ body {
   color: transparent;
 }
 
+:root[data-theme="dark"] .brand-accent {
+  background: linear-gradient(100deg, #38bdf8 0%, #c084fc 55%, #fb7185 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 @media (prefers-color-scheme: dark) {
-  .brand-accent {
+  :root:not([data-theme="light"]) .brand-accent {
     background: linear-gradient(100deg, #38bdf8 0%, #c084fc 55%, #fb7185 100%);
     -webkit-background-clip: text;
     background-clip: text;
@@ -1061,6 +1109,43 @@ body {
 .btn-icon:hover {
   border-color: var(--blue);
   color: var(--blue);
+}
+
+.theme-toggle-btn .theme-ico-sun,
+.theme-toggle-btn .theme-ico-moon {
+  position: absolute;
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-toggle-btn .theme-ico-sun {
+  opacity: 0;
+  transform: rotate(-40deg) scale(0.7);
+}
+
+.theme-toggle-btn .theme-ico-moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+:root[data-theme="dark"] .theme-toggle-btn .theme-ico-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+:root[data-theme="dark"] .theme-toggle-btn .theme-ico-moon {
+  opacity: 0;
+  transform: rotate(40deg) scale(0.7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle-btn .theme-ico-sun {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  :root:not([data-theme="light"]) .theme-toggle-btn .theme-ico-moon {
+    opacity: 0;
+    transform: rotate(40deg) scale(0.7);
+  }
 }
 
 .icon-badge {
@@ -1516,7 +1601,134 @@ body {
 }
 
 .filter-reset {
+  margin-left: 2px;
+}
+
+.view-mode-group {
   margin-left: auto;
+}
+
+.view-mode-group .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+}
+
+/* Compact Grid View Mode */
+#mainContent[data-view-mode="grid"] .feed-list,
+#mainContent[data-view-mode="grid"] .games-grid-wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+#mainContent[data-view-mode="grid"] .news-card {
+  padding: 12px 13px;
+  border-radius: 13px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#mainContent[data-view-mode="grid"] .card-top {
+  margin-bottom: 7px;
+  gap: 5px;
+}
+
+#mainContent[data-view-mode="grid"] .pill-row {
+  gap: 4px;
+}
+
+#mainContent[data-view-mode="grid"] .pill {
+  padding: 2px 7px;
+  font-size: 10.5px;
+}
+
+#mainContent[data-view-mode="grid"] .card-main-row {
+  gap: 10px;
+}
+
+#mainContent[data-view-mode="grid"] .card-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+}
+
+#mainContent[data-view-mode="grid"] .card-title {
+  font-size: 14px;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#mainContent[data-view-mode="grid"] .card-desc {
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+
+#mainContent[data-view-mode="grid"] .card-actions {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 11.5px;
+  gap: 6px;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-card {
+  margin-bottom: 0;
+  padding: 12px 13px;
+  border-radius: 13px;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-header {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#mainContent[data-view-mode="grid"] .game-ico-lg {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-title h3 {
+  font-size: 14px;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-actions {
+  gap: 4px;
+}
+
+#mainContent[data-view-mode="grid"] .game-group-actions .btn-sm {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-item {
+  padding: 8px 9px;
+  gap: 8px;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-item strong {
+  font-size: 12px;
+}
+
+#mainContent[data-view-mode="grid"] .game-update-item p {
+  font-size: 11.5px;
+}
+
+@media (max-width: 680px) {
+  #mainContent[data-view-mode="grid"] .feed-list,
+  #mainContent[data-view-mode="grid"] .games-grid-wrap {
+    grid-template-columns: 1fr;
+  }
+  .view-mode-group {
+    margin-left: 0;
+  }
 }
 
 @media (max-width: 640px) {
