@@ -1430,10 +1430,15 @@ function sortAffectedGames(games) {
   });
 }
 
+function getVisibleGamePillsLimit() {
+  return state.viewMode === "grid" ? 1 : MAX_VISIBLE_GAME_PILLS;
+}
+
 function renderGamePill(g) {
+  const fullLabel = `${g.name}${g.platform === "Switch 2" ? " · Switch 2" : ""}`;
   return `<button class="pill ${g.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}" data-filter-game="${esc(
     g.name
-  )}">${gameIconImg(g.name, g.title_id, "game-ico-xs")}<span>${esc(g.name)}${g.platform === "Switch 2" ? " · Switch 2" : ""}</span></button>`;
+  )}" title="${esc(fullLabel)}">${gameIconImg(g.name, g.title_id, "game-ico-xs")}<span>${esc(fullLabel)}</span></button>`;
 }
 
 function renderExtraGamesList(sha, query = "", limit = EXTRA_GAMES_CHUNK) {
@@ -1443,7 +1448,7 @@ function renderExtraGamesList(sha, query = "", limit = EXTRA_GAMES_CHUNK) {
   const listEl = box.querySelector(".extra-games-list");
   if (!listEl) return;
 
-  const hiddenGames = sortAffectedGames(c.affected_games || []).slice(MAX_VISIBLE_GAME_PILLS);
+  const hiddenGames = sortAffectedGames(c.affected_games || []).slice(getVisibleGamePillsLimit());
   const q = query.trim().toLowerCase();
   const filtered = q
     ? hiddenGames.filter(
@@ -1469,7 +1474,8 @@ function toggleExtraGames(sha, btn) {
   const c = commitMap.get(sha);
   if (!box || !c) return;
 
-  const hiddenCount = Math.max(0, (c.affected_games || []).length - MAX_VISIBLE_GAME_PILLS);
+  const isGrid = state.viewMode === "grid";
+  const hiddenCount = Math.max(0, (c.affected_games || []).length - getVisibleGamePillsLimit());
   const willOpen = box.classList.contains("hidden");
   box.classList.toggle("hidden");
 
@@ -1488,24 +1494,36 @@ function toggleExtraGames(sha, btn) {
       `;
       renderExtraGamesList(sha, "", EXTRA_GAMES_CHUNK);
     }
-    btn.textContent = `Hide ${hiddenCount} games`;
+    btn.textContent = isGrid ? "Hide" : `Hide ${hiddenCount} games`;
   } else {
-    btn.textContent = `+${hiddenCount} more game${hiddenCount === 1 ? "" : "s"}`;
+    btn.textContent = isGrid
+      ? `+${hiddenCount}`
+      : `+${hiddenCount} more game${hiddenCount === 1 ? "" : "s"}`;
   }
 }
 
 function renderNewsCard(c) {
+  const isGrid = state.viewMode === "grid";
+  const visibleLimit = getVisibleGamePillsLimit();
   const sortedGames = sortAffectedGames(c.affected_games || []);
-  const visibleGames = sortedGames.slice(0, MAX_VISIBLE_GAME_PILLS);
-  const hiddenCount = Math.max(0, sortedGames.length - MAX_VISIBLE_GAME_PILLS);
+  const visibleGames = sortedGames.slice(0, visibleLimit);
+  const hiddenCount = Math.max(0, sortedGames.length - visibleLimit);
 
   const gamePills = visibleGames.map(renderGamePill).join("");
+  const moreGamesLabel = isGrid
+    ? `+${hiddenCount}`
+    : `+${hiddenCount} more game${hiddenCount === 1 ? "" : "s"}`;
   const moreGamesBtn =
     hiddenCount > 0
-      ? `<button type="button" class="pill pill-more" data-toggle-games="${esc(c.sha)}">+${hiddenCount} more game${
+      ? `<button type="button" class="pill pill-more" data-toggle-games="${esc(c.sha)}" title="Show ${hiddenCount} more affected game${
           hiddenCount === 1 ? "" : "s"
-        }</button>`
+        }">${moreGamesLabel}</button>`
       : "";
+
+  const metaPillsHtml = `
+    ${c.shader_chain_changed ? `<span class="pill pill-shader">Rebuilds Shaders</span>` : ""}
+    <span class="pill pill-cat">${esc(c.category)}</span>
+  `;
 
   const totalFiles = typeof c.files_count === "number" ? c.files_count : (c.files ? c.files.length : 0);
   const cachedFiles = commitFilesCache.get(c.sha) || c.files;
@@ -1527,8 +1545,7 @@ function renderNewsCard(c) {
           ${c.has_new_game ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
           ${gamePills || (c.is_global_impact ? `<span class="pill pill-global">All Games (Engine)</span>` : "")}
           ${moreGamesBtn}
-          ${c.shader_chain_changed ? `<span class="pill pill-shader">Rebuilds Shaders</span>` : ""}
-          <span class="pill pill-cat">${esc(c.category)}</span>
+          ${isGrid ? "" : metaPillsHtml}
         </div>
         <span class="card-time" title="${esc(c.date)}">${relativeTime(c.date)}</span>
       </div>
@@ -1542,6 +1559,8 @@ function renderNewsCard(c) {
           ${renderClampedText(c.summary, "card-desc")}
         </div>
       </div>
+
+      ${isGrid ? `<div class="card-meta-row">${metaPillsHtml}</div>` : ""}
 
       <div class="card-actions">
         <button class="btn-link" data-toggle-tech="${esc(c.sha)}">

@@ -1633,17 +1633,55 @@ body {
 }
 
 #mainContent[data-view-mode="grid"] .card-top {
-  margin-bottom: 7px;
-  gap: 5px;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-bottom: 9px;
+  gap: 6px;
 }
 
-#mainContent[data-view-mode="grid"] .pill-row {
+#mainContent[data-view-mode="grid"] .card-top .pill-row {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  min-width: 0;
   gap: 4px;
 }
 
 #mainContent[data-view-mode="grid"] .pill {
   padding: 2px 7px;
   font-size: 10.5px;
+}
+
+#mainContent[data-view-mode="grid"] .card-top .pill-new,
+#mainContent[data-view-mode="grid"] .card-top .pill-new-game,
+#mainContent[data-view-mode="grid"] .card-top .pill-global,
+#mainContent[data-view-mode="grid"] .card-top .pill-more {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#mainContent[data-view-mode="grid"] .card-top .pill-switch1,
+#mainContent[data-view-mode="grid"] .card-top .pill-switch2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+#mainContent[data-view-mode="grid"] .card-top .pill-switch1 > span,
+#mainContent[data-view-mode="grid"] .card-top .pill-switch2 > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+#mainContent[data-view-mode="grid"] .card-time {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 11px;
 }
 
 #mainContent[data-view-mode="grid"] .card-main-row {
@@ -1671,8 +1709,23 @@ body {
   line-height: 1.42;
 }
 
-#mainContent[data-view-mode="grid"] .card-actions {
+#mainContent[data-view-mode="grid"] .card-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
   margin-top: auto;
+  padding-top: 10px;
+  overflow: hidden;
+}
+
+#mainContent[data-view-mode="grid"] .card-meta-row .pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#mainContent[data-view-mode="grid"] .card-actions {
+  margin-top: 8px;
   padding-top: 8px;
   font-size: 11.5px;
   gap: 6px;
