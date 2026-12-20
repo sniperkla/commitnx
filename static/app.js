@@ -49,6 +49,14 @@ const MAX_VISIBLE_GAME_PILLS = 6;
 const EXTRA_GAMES_CHUNK = 50;
 const GAME_CARD_VISIBLE_UPDATES = 3;
 
+function isMobileViewport() {
+  return Boolean(window.matchMedia && window.matchMedia("(max-width: 680px)").matches);
+}
+
+function getEffectiveViewMode() {
+  return isMobileViewport() ? "card" : state.viewMode;
+}
+
 const AI_PRESETS = {
   openrouter: { name: "OpenRouter", badge: "300+ models", endpoint: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free", keyPlaceholder: "sk-or-v1-... (encrypted at rest)", keyOptional: false },
   openai: { name: "OpenAI", badge: "GPT-4o / o3", endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", keyPlaceholder: "sk-... (encrypted at rest)", keyOptional: false },
@@ -713,16 +721,17 @@ function syncFilterControls() {
     badge.classList.toggle("hidden", secCount === 0);
   }
   $("resetFiltersBtn").classList.toggle("hidden", !hasActiveFilters());
+  const effectiveMode = getEffectiveViewMode();
   const viewPills = $("viewModePills");
   if (viewPills) {
     viewPills.querySelectorAll("[data-view-mode]").forEach((btn) => {
-      const active = btn.dataset.viewMode === state.viewMode;
+      const active = btn.dataset.viewMode === effectiveMode;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
     });
   }
   const main = $("mainContent");
-  if (main) main.dataset.viewMode = state.viewMode;
+  if (main) main.dataset.viewMode = effectiveMode;
   const plat = state.platformFilter || "All";
   const bg = $("nxParallaxBg");
   if (bg) bg.dataset.bgPlatform = plat;
@@ -912,7 +921,7 @@ function renderPaginatedList(container, mode, items) {
     itemsHtml = parts.join("");
   }
 
-  container.dataset.viewMode = state.viewMode;
+  container.dataset.viewMode = getEffectiveViewMode();
   const noun = mode === "games" ? "games" : "updates";
   container.innerHTML =
     itemsHtml + renderPaginationBar(state.page, totalPages, total, startIdx, endIdx, noun);
@@ -1290,7 +1299,7 @@ function openSettingsModal(focusSection = "") {
 function renderGameGroupCard(grp) {
   const tracked = isGameTracked(grp.name, grp.title_id);
   const totalUpdates = grp.commits.length;
-  const visibleLimit = state.viewMode === "grid" ? 1 : GAME_CARD_VISIBLE_UPDATES;
+  const visibleLimit = getEffectiveViewMode() === "grid" ? 1 : GAME_CARD_VISIBLE_UPDATES;
   const visible = grp.commits.slice(0, visibleLimit);
   const extra = grp.commits.slice(visibleLimit, 25);
   const extraCount = extra.length;
@@ -1482,7 +1491,7 @@ function sortAffectedGames(games) {
 }
 
 function getVisibleGamePillsLimit() {
-  return state.viewMode === "grid" ? 1 : MAX_VISIBLE_GAME_PILLS;
+  return getEffectiveViewMode() === "grid" ? 1 : MAX_VISIBLE_GAME_PILLS;
 }
 
 function renderGamePill(g) {
@@ -1525,7 +1534,7 @@ function toggleExtraGames(sha, btn) {
   const c = commitMap.get(sha);
   if (!box || !c) return;
 
-  const isGrid = state.viewMode === "grid";
+  const isGrid = getEffectiveViewMode() === "grid";
   const hiddenCount = Math.max(0, (c.affected_games || []).length - getVisibleGamePillsLimit());
   const willOpen = box.classList.contains("hidden");
   box.classList.toggle("hidden");
@@ -1554,7 +1563,7 @@ function toggleExtraGames(sha, btn) {
 }
 
 function renderNewsCard(c) {
-  const isGrid = state.viewMode === "grid";
+  const isGrid = getEffectiveViewMode() === "grid";
   const visibleLimit = getVisibleGamePillsLimit();
   const sortedGames = sortAffectedGames(c.affected_games || []);
   const visibleGames = sortedGames.slice(0, visibleLimit);
@@ -1688,11 +1697,20 @@ function openMyGamesModal() {
   $("pickerInput").focus();
 }
 
+function scrollFeedToTop(smooth = true) {
+  const main = $("mainContent");
+  if (main && main.scrollHeight > main.clientHeight + 2) {
+    main.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+    return;
+  }
+  window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+}
+
 function goToPage(p) {
   state.page = p;
   renderMainContent();
-  const nav = $("mainTabs");
-  if (nav) nav.scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollFeedToTop(true);
+  requestAnimationFrame(refreshScrollMetrics);
 }
 
 function wireEvents() {
@@ -1816,7 +1834,7 @@ function wireEvents() {
             target.textContent = "0 commits";
             return;
           }
-          const visibleLimit = state.viewMode === "grid" ? 1 : GAME_CARD_VISIBLE_UPDATES;
+          const visibleLimit = getEffectiveViewMode() === "grid" ? 1 : GAME_CARD_VISIBLE_UPDATES;
           const visible = list.slice(0, visibleLimit);
           const extra = list.slice(visibleLimit);
           body.innerHTML = `
@@ -2423,18 +2441,37 @@ function renderParallaxCovers() {
 }
 
 let _cachedDocH = 1;
+function getActiveScrollTop() {
+  const main = $("mainContent");
+  if (main && main.scrollHeight > main.clientHeight + 2) {
+    return main.scrollTop || 0;
+  }
+  return window.scrollY || window.pageYOffset || 0;
+}
+
 function refreshScrollMetrics() {
-  _cachedDocH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const main = $("mainContent");
+  if (main && main.scrollHeight > main.clientHeight + 2) {
+    _cachedDocH = Math.max(1, main.scrollHeight - main.clientHeight);
+  } else {
+    _cachedDocH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  }
+  const prog = $("nxScrollProgress");
+  if (prog) {
+    const pct = Math.max(0, Math.min(1, getActiveScrollTop() / _cachedDocH));
+    prog.style.setProperty("--nx-progress", pct.toFixed(4));
+  }
 }
 
 function initParallaxBg() {
   const bg = $("nxParallaxBg");
   const prog = $("nxScrollProgress");
+  const main = $("mainContent");
   if (!bg && !prog) return;
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let rafId = 0;
-  let targetScroll = window.scrollY || 0;
+  let targetScroll = getActiveScrollTop();
   let targetMx = 0;
   let targetMy = 0;
   let curMx = 0;
@@ -2467,18 +2504,20 @@ function initParallaxBg() {
     if (!rafId) rafId = requestAnimationFrame(apply);
   };
 
-  window.addEventListener(
-    "scroll",
-    () => {
-      targetScroll = window.scrollY || window.pageYOffset || 0;
-      schedule();
-    },
-    { passive: true }
-  );
+  const onScroll = () => {
+    targetScroll = getActiveScrollTop();
+    schedule();
+  };
+
+  if (main) {
+    main.addEventListener("scroll", onScroll, { passive: true });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener(
     "resize",
     () => {
       refreshScrollMetrics();
+      targetScroll = getActiveScrollTop();
       schedule();
     },
     { passive: true }
@@ -2556,6 +2595,19 @@ function initViewMode() {
       state.viewMode = saved;
     }
   } catch (_) {}
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(max-width: 680px)");
+    const onBreakpoint = () => {
+      syncFilterControls();
+      if (state.loaded) {
+        renderMainContent();
+        requestAnimationFrame(refreshScrollMetrics);
+      }
+    };
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onBreakpoint);
+    }
+  }
   syncFilterControls();
 }
 
