@@ -119,13 +119,13 @@
   box-sizing: border-box;
 }
 
-html,
-body {
-  height: 100%;
-  overflow: hidden;
+html {
+  min-height: 100%;
+  overflow-x: clip;
 }
 
 body {
+  min-height: 100%;
   margin: 0;
   font-family: var(--font-sans);
   background: var(--bg);
@@ -133,7 +133,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 button,
@@ -985,12 +985,12 @@ textarea {
   position: relative;
   z-index: 2;
   max-width: 1084px;
-  height: 100dvh;
+  min-height: 100dvh;
   margin: 0 auto;
   padding: calc(16px + env(safe-area-inset-top)) 52px 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .header,
@@ -1005,16 +1005,8 @@ textarea {
 #mainContent {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  contain: layout style;
-  margin-left: -52px;
-  margin-right: -52px;
-  padding: 4px 52px calc(32px + env(safe-area-inset-bottom)) 52px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-hover) transparent;
+  overflow: visible;
+  padding: 4px 0 calc(40px + env(safe-area-inset-bottom)) 0;
 }
 
 #mainContent::-webkit-scrollbar {
