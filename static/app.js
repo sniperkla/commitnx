@@ -885,6 +885,11 @@ function renderGameGroupCard(grp) {
   const extra = grp.commits.slice(GAME_CARD_VISIBLE_UPDATES, 25);
   const extraCount = extra.length;
   const hasTid = /^[0-9A-Fa-f]{16}$/.test(grp.title_id || "");
+  const repoSlug = (state.settings.repo || "seedds/nxnative").replace(/^\/+|\/+$/g, "");
+  const branchName = encodeURIComponent(state.settings.branch || "main");
+  const gameRepoUrl = hasTid
+    ? `https://github.com/${repoSlug}/tree/${branchName}/dm/games/${grp.title_id.toUpperCase()}`
+    : "";
 
   const bodyHtml = totalUpdates
     ? `<ul class="game-update-list">
@@ -914,6 +919,11 @@ function renderGameGroupCard(grp) {
           <span class="pill pill-cat">${totalUpdates} recent</span>
         </div>
         <div class="game-group-actions">
+          ${
+            hasTid
+              ? `<a class="btn btn-sm btn-ghost" href="${esc(safeHttpsUrl(gameRepoUrl))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(grp.title_id.toUpperCase())} folder on GitHub"><span>GitHub</span>${ICO.ext}</a>`
+              : ""
+          }
           ${
             hasTid
               ? `<button type="button" class="btn btn-sm btn-ghost" data-load-history="${esc(grp.title_id)}">All-time history</button>`

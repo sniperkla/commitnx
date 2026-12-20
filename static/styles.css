@@ -123,6 +123,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  text-decoration: none;
   transition: opacity 0.15s, background 0.15s;
 }
 
@@ -1016,6 +1017,7 @@ body {
 .game-group-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
