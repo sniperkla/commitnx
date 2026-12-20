@@ -440,14 +440,22 @@ function renderAuthControls() {
   $("markAllReadBtn").classList.toggle("hidden", !authed);
   $("syncBtn").classList.toggle("hidden", !authed);
   $("settingsBtn").classList.toggle("hidden", !authed);
+  const divider = $("headerDivider");
+  if (divider) divider.classList.toggle("hidden", !authed);
 
   const authBtn = $("authBtn");
   if (authed) {
-    authBtn.textContent = `Log Out (${state.auth.username})`;
-    authBtn.className = "btn btn-ghost";
+    const uname = String(state.auth.username || "User");
+    const initial = uname.trim().charAt(0).toUpperCase() || "U";
+    authBtn.className = "btn btn-ghost auth-user-btn";
+    authBtn.title = `Log out (${uname})`;
+    authBtn.setAttribute("aria-label", `Log out (${uname})`);
+    authBtn.innerHTML = `<span class="user-avatar" aria-hidden="true">${esc(initial)}</span><span class="auth-user-label">${esc(uname)}</span><svg class="ui-ico auth-logout-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
   } else {
-    authBtn.textContent = "Sign In / Register";
     authBtn.className = "btn btn-primary";
+    authBtn.title = "Sign in or create account";
+    authBtn.setAttribute("aria-label", "Sign in or create account");
+    authBtn.textContent = "Sign In";
   }
 }
 
@@ -455,19 +463,26 @@ function renderAll() {
   renderAuthControls();
 
   const s = state.settings;
+  const statusEl = $("syncStatusText");
   if (state.syncing) {
-    $("syncStatusText").textContent = "Syncing with GitHub…";
+    statusEl.textContent = "Syncing…";
   } else {
-    const bits = [`${s.repo || "seedds/nxnative"}`];
-    if (s.last_sync) bits.push(`Updated ${relativeTime(s.last_sync)}`);
+    const repo = s.repo || "seedds/nxnative";
+    const updated = s.last_sync ? `Updated ${relativeTime(s.last_sync)}` : repo;
     const gamesCount = state.knownGames.length || Number(s.games_count || 0);
-    if (gamesCount) bits.push(`${gamesCount} games indexed`);
-    if (state.auth.authenticated && state.telegram.enabled) bits.push("Telegram ON");
-    $("syncStatusText").textContent = bits.join(" · ");
+    const tailBits = [];
+    if (gamesCount) tailBits.push(`${gamesCount} games`);
+    if (state.auth.authenticated && state.telegram.enabled) tailBits.push("Telegram ON");
+    statusEl.innerHTML =
+      (s.last_sync ? `<span class="brand-sub-extra">${esc(repo)} · </span>` : "") +
+      `<span>${esc(updated)}</span>` +
+      (tailBits.length ? `<span class="brand-sub-extra"> · ${esc(tailBits.join(" · "))}</span>` : "");
   }
 
   $("syncBtn").disabled = state.syncing;
   $("syncSpinner").classList.toggle("hidden", !state.syncing);
+  const syncIcon = $("syncIcon");
+  if (syncIcon) syncIcon.classList.toggle("hidden", state.syncing);
   $("syncBtnLabel").textContent = state.syncing ? "Syncing…" : "Refresh";
 
   if (state.lastSyncResult && state.lastSyncResult.ok === false && state.lastSyncResult.error) {
