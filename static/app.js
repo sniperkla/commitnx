@@ -2078,12 +2078,21 @@ function wireEvents() {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     loadFeed();
+    startParallaxCoverCarousels();
   } else {
     clearTimeout(pollTimer);
+    stopParallaxCoverCarousels();
   }
 });
 
-let _bgCoversState = { finalized: false, s1Ids: "", s2Ids: "" };
+let _bgCoversState = {
+  finalized: false,
+  s1Ids: "",
+  s2Ids: "",
+  activeIds: new Set(),
+  timers: new Map(),
+  pools: { Switch: [], "Switch 2": [] },
+};
 
 function shuffleArray(arr) {
   const out = [...arr];
@@ -2094,7 +2103,7 @@ function shuffleArray(arr) {
   return out;
 }
 
-function collectRandomParallaxGames(platform, limit = 5) {
+function collectParallaxGamePool(platform) {
   const pool = [];
   const seen = new Set();
   const tryAdd = (g) => {
@@ -2117,7 +2126,11 @@ function collectRandomParallaxGames(platform, limit = 5) {
   for (const g of state.knownGames || []) {
     tryAdd(g);
   }
-  return shuffleArray(pool).slice(0, limit);
+  return pool;
+}
+
+function collectRandomParallaxGames(platform, limit = 5) {
+  return shuffleArray(collectParallaxGamePool(platform)).slice(0, limit);
 }
 
 function isMobilePerfMode() {
@@ -2130,10 +2143,11 @@ function isMobilePerfMode() {
 function renderParallaxCoverList(games, isS2) {
   const cls = isS2 ? "nx-cover-s2" : "nx-cover-s1";
   const tag = isS2 ? "NX2" : "NX1";
+  const prefix = isS2 ? "s2" : "s1";
   return games
     .map(
       (g, idx) => `
-      <button type="button" class="nx-cover-card ${cls} nx-cv-slot-${idx}" data-bg-focus-game="${esc(g.name)}" title="View ${esc(g.name)} on Nintendo eShop">
+      <button type="button" class="nx-cover-card ${cls} nx-cv-slot-${idx}" data-cover-slot="${prefix}-${idx}" data-cover-tid="${esc(g.title_id)}" data-bg-focus-game="${esc(g.name)}" title="View ${esc(g.name)} on Nintendo eShop">
         <div class="nx-cover-inner">
           <div class="nx-cover-header"><span>${tag}</span><span class="nx-cover-shop-tag">eShop ↗</span></div>
           <div class="nx-cover-art-wrap">
@@ -2144,6 +2158,133 @@ function renderParallaxCoverList(games, isS2) {
       </button>`
     )
     .join("");
+}
+
+function stopParallaxCoverCarousels() {
+  for (const id of _bgCoversState.timers.values()) {
+    clearTimeout(id);
+  }
+  _bgCoversState.timers.clear();
+}
+
+function scheduleCoverSlotTick(card, platform, delayMs) {
+  const slotKey = card && card.dataset ? card.dataset.coverSlot : "";
+  if (!slotKey) return;
+  if (_bgCoversState.timers.has(slotKey)) {
+    clearTimeout(_bgCoversState.timers.get(slotKey));
+  }
+  const timerId = setTimeout(() => {
+    _bgCoversState.timers.delete(slotKey);
+    runCoverSlotSwap(card, platform);
+  }, delayMs);
+  _bgCoversState.timers.set(slotKey, timerId);
+}
+
+function runCoverSlotSwap(card, platform) {
+  if (!card || !card.isConnected || document.visibilityState === "hidden" || isMobilePerfMode()) {
+    return;
+  }
+  if (card.matches(":hover") || document.activeElement === card) {
+    scheduleCoverSlotTick(card, platform, 2500 + Math.random() * 2000);
+    return;
+  }
+
+  const pool = _bgCoversState.pools[platform] || [];
+  const currentTid = card.dataset.coverTid || "";
+  let candidates = pool.filter((g) => !_bgCoversState.activeIds.has(g.title_id));
+  if (!candidates.length) {
+    candidates = pool.filter((g) => g.title_id !== currentTid);
+  }
+  if (!candidates.length) {
+    scheduleCoverSlotTick(card, platform, 10000);
+    return;
+  }
+
+  const next = candidates[Math.floor(Math.random() * candidates.length)];
+  const src = gameIconUrl(next.name, next.title_id);
+  const pre = new Image();
+  pre.onload = () => {
+    if (!card.isConnected || document.visibilityState === "hidden" || isMobilePerfMode()) return;
+    if (card.matches(":hover") || document.activeElement === card) {
+      scheduleCoverSlotTick(card, platform, 2500 + Math.random() * 2000);
+      return;
+    }
+    if (_bgCoversState.activeIds.has(next.title_id) && pool.length > 5) {
+      scheduleCoverSlotTick(card, platform, 1800 + Math.random() * 1500);
+      return;
+    }
+
+    const oldTid = card.dataset.coverTid || "";
+    if (oldTid) _bgCoversState.activeIds.delete(oldTid);
+    _bgCoversState.activeIds.add(next.title_id);
+
+    card.dataset.coverTid = next.title_id;
+    card.dataset.bgFocusGame = next.name;
+    card.title = `View ${next.name} on Nintendo eShop`;
+    if (card.style.display === "none") card.style.display = "";
+
+    const wrap = card.querySelector(".nx-cover-art-wrap");
+    if (wrap) {
+      const oldImgs = Array.from(wrap.querySelectorAll("img"));
+      const nextImg = document.createElement("img");
+      nextImg.src = src;
+      nextImg.alt = "";
+      nextImg.decoding = "async";
+      nextImg.className = "nx-cover-img-enter";
+      wrap.appendChild(nextImg);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          nextImg.classList.remove("nx-cover-img-enter");
+          oldImgs.forEach((img) => img.classList.add("nx-cover-img-exit"));
+        });
+      });
+
+      setTimeout(() => {
+        oldImgs.forEach((img) => {
+          if (img.parentNode) img.parentNode.removeChild(img);
+        });
+      }, 920);
+    }
+
+    const label = card.querySelector(".nx-cover-label");
+    if (label) {
+      label.classList.add("is-swapping");
+      setTimeout(() => {
+        if (!card.isConnected) return;
+        label.textContent = next.name;
+        label.classList.remove("is-swapping");
+      }, 240);
+    }
+
+    scheduleCoverSlotTick(card, platform, 7000 + Math.random() * 8500);
+  };
+  pre.onerror = () => {
+    scheduleCoverSlotTick(card, platform, 3500 + Math.random() * 2500);
+  };
+  pre.src = src;
+}
+
+function startParallaxCoverCarousels() {
+  stopParallaxCoverCarousels();
+  if (isMobilePerfMode() || document.visibilityState === "hidden") return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+
+  const s1El = $("nxCoversS1");
+  const s2El = $("nxCoversS2");
+  if (s1El) {
+    s1El.querySelectorAll(".nx-cover-card").forEach((card, idx) => {
+      const initialDelay = 2400 + idx * 1300 + Math.random() * 4200;
+      scheduleCoverSlotTick(card, "Switch", initialDelay);
+    });
+  }
+  if (s2El) {
+    s2El.querySelectorAll(".nx-cover-card").forEach((card, idx) => {
+      const initialDelay = 3500 + idx * 1300 + Math.random() * 4200;
+      scheduleCoverSlotTick(card, "Switch 2", initialDelay);
+    });
+  }
 }
 
 function renderParallaxCovers() {
@@ -2157,8 +2298,13 @@ function renderParallaxCovers() {
     loadGamesRegistry();
   }
 
-  const s1Games = collectRandomParallaxGames("Switch", 5);
-  const s2Games = collectRandomParallaxGames("Switch 2", 5);
+  const s1Pool = collectParallaxGamePool("Switch");
+  const s2Pool = collectParallaxGamePool("Switch 2");
+  _bgCoversState.pools.Switch = s1Pool;
+  _bgCoversState.pools["Switch 2"] = s2Pool;
+
+  const s1Games = shuffleArray(s1Pool).slice(0, 5);
+  const s2Games = shuffleArray(s2Pool).slice(0, 5);
   if (!s1Games.length && !s2Games.length) return;
 
   if (hasRegistry) {
@@ -2169,8 +2315,10 @@ function renderParallaxCovers() {
 
   _bgCoversState.s1Ids = s1Games.map((g) => g.title_id).join(",");
   _bgCoversState.s2Ids = s2Games.map((g) => g.title_id).join(",");
+  _bgCoversState.activeIds = new Set([...s1Games, ...s2Games].map((g) => g.title_id));
   s1El.innerHTML = renderParallaxCoverList(s1Games, false);
   s2El.innerHTML = renderParallaxCoverList(s2Games, true);
+  startParallaxCoverCarousels();
 }
 
 let _cachedDocH = 1;
