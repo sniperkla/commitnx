@@ -3917,19 +3917,26 @@ async function openCommitDetailModal(sha) {
 
   body.innerHTML = `
     <div class="detail-section">
-      <div class="detail-section-label">Summary</div>
-      <p class="detail-summary">${esc(c.summary || c.subject)}</p>
+      <div class="detail-section-head">
+        <div class="detail-section-label">Latest Commit</div>
+        <div class="detail-section-actions">
+          <button type="button" class="btn btn-soft btn-sm" id="detailShowAllBtn" data-expanded="false" data-show-all-label="Show All">Show All</button>
+        </div>
+      </div>
+      <ul class="game-update-list">${_renderDetailUpdateRow(c)}</ul>
     </div>
-    ${gamesSection}
-    <div class="detail-section">
-      <div class="detail-section-label">Commit Message</div>
-      <pre class="tech-commit detail-commit-pre">${esc(c.short_sha)} · ${esc(c.author)}
+    <div class="detail-extra-sections hidden" id="detailCommitExtra">
+      ${gamesSection}
+      <div class="detail-section">
+        <div class="detail-section-label">Commit Message</div>
+        <pre class="tech-commit detail-commit-pre">${esc(c.short_sha)} · ${esc(c.author)}
 ${esc(c.subject)}${c.body ? "\n\n" + esc(c.body) : ""}</pre>
-    </div>
-    <div class="detail-section">
-      <div class="detail-section-label">Changed Files (${totalFiles})</div>
-      <div id="detailFilesContainer">
-        ${cachedFiles ? renderDetailFilesHtml(cachedFiles, totalFiles) : `<div class="muted">${totalFiles ? "Loading all changed files…" : "No file diff cached yet."}</div>`}
+      </div>
+      <div class="detail-section">
+        <div class="detail-section-label">Changed Files (${totalFiles})</div>
+        <div id="detailFilesContainer">
+          ${cachedFiles ? renderDetailFilesHtml(cachedFiles, totalFiles) : `<div class="muted">${totalFiles ? "Loading all changed files…" : "No file diff cached yet."}</div>`}
+        </div>
       </div>
     </div>
   `;
@@ -3982,6 +3989,15 @@ function _renderDetailUpdateRow(c) {
   `;
 }
 
+function _renderDetailUpdatesHtml(commits, expanded = false) {
+  if (!commits || !commits.length) {
+    return `<div class="muted">No recent updates in the feed — click <strong>Load All-Time History</strong> to fetch commits from GitHub.</div>`;
+  }
+  const firstHtml = `<ul class="game-update-list">${_renderDetailUpdateRow(commits[0])}</ul>`;
+  if (commits.length <= 1) return firstHtml;
+  return `${firstHtml}<ul class="game-update-list detail-extra-updates${expanded ? "" : " hidden"}" id="detailExtraUpdates">${commits.slice(1).map(_renderDetailUpdateRow).join("")}</ul>`;
+}
+
 function openGameDetailModal(grpKey) {
   cancelHoverAuto();
   const grp = gameGroupMap.get(grpKey);
@@ -4020,16 +4036,21 @@ function openGameDetailModal(grpKey) {
     </div>
   `;
 
-  const updatesHtml = grp.commits.length
-    ? `<ul class="game-update-list">${grp.commits.map(_renderDetailUpdateRow).join("")}</ul>`
-    : `<div class="muted">No recent updates in the feed — click <strong>Load All-Time History</strong> below to fetch commits from GitHub.</div>`;
+  const updatesHtml = _renderDetailUpdatesHtml(grp.commits, false);
+  const showAllBtnHtml =
+    grp.commits.length > 1
+      ? `<button type="button" class="btn btn-soft btn-sm" id="detailShowAllBtn" data-expanded="false" data-show-all-label="Show All (${grp.commits.length})">Show All (${grp.commits.length})</button>`
+      : "";
 
   body.innerHTML = `
     ${hasTid ? renderCachedAiBox(grp.title_id) : ""}
     <div class="detail-section">
       <div class="detail-section-head">
-        <div class="detail-section-label">All Updates (${grp.commits.length})</div>
-        ${hasTid ? `<button type="button" class="btn btn-ghost btn-sm" id="detailLoadHistoryBtn" data-tid="${esc(tidUp)}">Load All-Time History</button>` : ""}
+        <div class="detail-section-label" id="detailUpdatesLabel">All Updates (${grp.commits.length})</div>
+        <div class="detail-section-actions" id="detailSectionActions">
+          ${showAllBtnHtml}
+          ${hasTid ? `<button type="button" class="btn btn-ghost btn-sm" id="detailLoadHistoryBtn" data-tid="${esc(tidUp)}">Load All-Time History</button>` : ""}
+        </div>
       </div>
       <div id="detailGameUpdates">${updatesHtml}</div>
     </div>
@@ -4168,6 +4189,19 @@ function initCardHoldDeepDive() {
       closeCardDetailModal();
       return;
     }
+    if (btn.id === "detailShowAllBtn") {
+      const extra = $("detailExtraUpdates") || $("detailCommitExtra");
+      if (!extra) return;
+      const nextExpanded = btn.dataset.expanded !== "true";
+      extra.classList.toggle("hidden", !nextExpanded);
+      btn.dataset.expanded = String(nextExpanded);
+      btn.textContent = nextExpanded ? "Show Less" : btn.dataset.showAllLabel || "Show All";
+      if (!nextExpanded) {
+        const bodyEl = $("cardDetailBody");
+        if (bodyEl) bodyEl.scrollTop = 0;
+      }
+      return;
+    }
     if (btn.dataset.detailFilterGame) {
       state.selectedGame = btn.dataset.detailFilterGame;
       state.page = 1;
@@ -4227,17 +4261,39 @@ function initCardHoldDeepDive() {
       if (!tid || !updatesBox) return;
       btn.disabled = true;
       btn.textContent = "Loading…";
-      updatesBox.innerHTML = renderHistorySkeleton(4);
+      updatesBox.innerHTML = renderHistorySkeleton(1);
       apiGet(`/api/game-history/${encodeURIComponent(tid)}`)
         .then((res) => {
           const list = res.commits || [];
+          const labelEl = $("detailUpdatesLabel");
+          if (labelEl) labelEl.textContent = `All Updates (${list.length})`;
+          const actionsEl = $("detailSectionActions");
+          let showAllBtn = $("detailShowAllBtn");
           if (!list.length) {
             updatesBox.innerHTML = `<div class="muted">No commits found in GitHub history for this game.</div>`;
             btn.textContent = "0 commits";
+            if (showAllBtn) showAllBtn.remove();
             return;
           }
-          updatesBox.innerHTML = `<ul class="game-update-list">${list.map(_renderDetailUpdateRow).join("")}</ul>`;
+          updatesBox.innerHTML = _renderDetailUpdatesHtml(list, false);
           btn.textContent = `All-time (${list.length})`;
+          if (list.length > 1) {
+            const nextLabel = `Show All (${list.length})`;
+            if (!showAllBtn && actionsEl) {
+              showAllBtn = document.createElement("button");
+              showAllBtn.type = "button";
+              showAllBtn.className = "btn btn-soft btn-sm";
+              showAllBtn.id = "detailShowAllBtn";
+              actionsEl.insertBefore(showAllBtn, actionsEl.firstChild);
+            }
+            if (showAllBtn) {
+              showAllBtn.dataset.expanded = "false";
+              showAllBtn.dataset.showAllLabel = nextLabel;
+              showAllBtn.textContent = nextLabel;
+            }
+          } else if (showAllBtn) {
+            showAllBtn.remove();
+          }
         })
         .catch((err) => {
           updatesBox.innerHTML = `<div class="muted">Could not load history: ${esc(err.message)}</div>`;
