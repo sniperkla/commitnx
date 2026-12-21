@@ -1869,7 +1869,7 @@ textarea {
 #mainContent[data-view-mode="grid"] .games-grid-wrap {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 40px;
+  gap: 14px 28px;
   align-items: stretch;
 }
 
@@ -4541,17 +4541,26 @@ textarea {
   border-radius: 0 28px 28px 0;
 }
 
-/* Grid view: full-height Joy-Cons proportioned cleanly for 2-column layout */
+/* Grid view: keep Joy-Cons compact so two columns stay clean */
 #mainContent[data-view-mode="grid"] .card-joycon {
-  width: 34px;
+  top: 50%;
+  bottom: auto;
+  width: 18px;
+  height: 72px;
+  margin-top: -36px;
+}
+#mainContent[data-view-mode="grid"] .card-joycon::before {
+  top: 5px;
+  bottom: 5px;
+  width: 2.5px;
 }
 #mainContent[data-view-mode="grid"] .card-joycon-l {
-  left: -33px;
-  border-radius: 20px 0 0 20px;
+  left: -17px;
+  border-radius: 10px 0 0 10px;
 }
 #mainContent[data-view-mode="grid"] .card-joycon-r {
-  right: -33px;
-  border-radius: 0 20px 20px 0;
+  right: -17px;
+  border-radius: 0 10px 10px 0;
 }
 
 /* Resting detached poses before hover (for smooth detach on mouseleave) */
@@ -4751,6 +4760,10 @@ textarea {
     border-color: rgba(167, 139, 250, 0.38);
     border-radius: 6px;
     animation: nx-card-hit-sw2 0.46s linear both;
+  }
+  #mainContent[data-view-mode="grid"] .news-card[data-card-platform]:hover,
+  #mainContent[data-view-mode="grid"] .game-group-card[data-card-platform]:hover {
+    border-radius: 13px;
   }
 
   /* Hover immediately runs seamless synchronized float -> hit -> attach */
