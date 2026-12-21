@@ -4782,7 +4782,7 @@ textarea {
 .detail-console-shell {
   position: relative;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
   width: 100%;
   max-width: 900px;
@@ -4792,7 +4792,8 @@ textarea {
 .detail-joycon {
   position: relative;
   width: clamp(72px, 10.5vw, 108px);
-  align-self: stretch;
+  height: min(var(--joycon-h, 390px), 84dvh);
+  align-self: center;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -4912,6 +4913,12 @@ textarea {
 .detail-console-shell[data-detail-platform="sw2"] .modal-detail,
 .detail-console-shell[data-detail-platform="dual"] .modal-detail {
   border-radius: 6px;
+}
+
+.detail-console-shell.is-expanded[data-detail-platform="sw1"] .modal-detail,
+.detail-console-shell.is-expanded[data-detail-platform="sw2"] .modal-detail,
+.detail-console-shell.is-expanded[data-detail-platform="dual"] .modal-detail {
+  border-radius: 14px;
 }
 
 @media (max-width: 860px) {

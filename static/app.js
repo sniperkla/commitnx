@@ -3811,9 +3811,18 @@ function _syncDetailModalJoycons(platTheme) {
   if (dialog) dialog.dataset.detailPlatform = theme;
   if (!shell) return;
   shell.dataset.detailPlatform = theme;
+  shell.classList.remove("is-expanded");
+  shell.style.removeProperty("--joycon-h");
   const pair = getDetailJoyconPair(theme);
   if (jcL) jcL.innerHTML = pair ? pair.left : "";
   if (jcR) jcR.innerHTML = pair ? pair.right : "";
+  if (dialog && pair) {
+    const measured = Math.round(dialog.getBoundingClientRect().height);
+    if (measured > 0) {
+      const clamped = Math.max(320, Math.min(measured, 440));
+      shell.style.setProperty("--joycon-h", `${clamped}px`);
+    }
+  }
 }
 
 function closeCardDetailModal() {
@@ -4196,6 +4205,8 @@ function initCardHoldDeepDive() {
       extra.classList.toggle("hidden", !nextExpanded);
       btn.dataset.expanded = String(nextExpanded);
       btn.textContent = nextExpanded ? "Show Less" : btn.dataset.showAllLabel || "Show All";
+      const shell = $("cardDetailShell");
+      if (shell) shell.classList.toggle("is-expanded", nextExpanded);
       if (!nextExpanded) {
         const bodyEl = $("cardDetailBody");
         if (bodyEl) bodyEl.scrollTop = 0;
