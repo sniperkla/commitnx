@@ -984,10 +984,10 @@ textarea {
 .page {
   position: relative;
   z-index: 2;
-  max-width: 1084px;
+  max-width: 1112px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 0 52px;
+  padding: 0 66px;
   display: flex;
   flex-direction: column;
   overflow: visible;
@@ -1869,7 +1869,7 @@ textarea {
 #mainContent[data-view-mode="grid"] .games-grid-wrap {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 28px;
+  gap: 14px 40px;
   align-items: stretch;
 }
 
@@ -4388,13 +4388,16 @@ textarea {
   transition: border-color 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Attachable Joy-Con controllers on both sides of card (GPU-composited transform + opacity only) */
+/* Attachable full-height physical Joy-Con controllers matching card height */
 .card-joycon {
   position: absolute;
-  top: 50%;
-  width: 24px;
-  height: 96px;
-  margin-top: -48px;
+  top: -1px;
+  bottom: -1px;
+  width: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   pointer-events: none;
   z-index: 4;
   opacity: 0;
@@ -4404,8 +4407,76 @@ textarea {
 
 .card-joycon svg {
   width: 100%;
-  height: 100%;
+  height: min(100%, 200px);
+  max-height: 92%;
   display: block;
+}
+
+/* Physical rail strip on card Joy-Cons */
+.card-joycon::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  width: 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.card-joycon-l::before {
+  right: 1px;
+}
+
+.card-joycon-r::before {
+  left: 1px;
+}
+
+[data-card-platform="sw1"] > .card-joycon-l {
+  background: linear-gradient(155deg, #1ccaf5 0%, #0ab9e6 52%, #0696bc 100%);
+  border: 1.5px solid #0684a8;
+  border-right: none;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.28), inset -5px 0 10px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+[data-card-platform="sw1"] > .card-joycon-r {
+  background: linear-gradient(205deg, #ff5644 0%, #ff3c28 52%, #d82412 100%);
+  border: 1.5px solid #b91e0f;
+  border-left: none;
+  box-shadow: inset -2px 2px 0 rgba(255, 255, 255, 0.24), inset 5px 0 10px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+[data-card-platform="sw1"] > .card-joycon::before {
+  background: linear-gradient(180deg, #222734 0%, #141720 50%, #222734 100%);
+}
+
+[data-card-platform="sw2"] > .card-joycon,
+[data-card-platform="dual"] > .card-joycon {
+  background: linear-gradient(160deg, #29303e 0%, #1d222c 54%, #151821 100%);
+  border: 1.5px solid #3c465a;
+}
+
+[data-card-platform="sw2"] > .card-joycon-l,
+[data-card-platform="dual"] > .card-joycon-l {
+  border-right: none;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.08), inset -6px 0 12px rgba(0, 210, 255, 0.14), 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+
+[data-card-platform="sw2"] > .card-joycon-r,
+[data-card-platform="dual"] > .card-joycon-r {
+  border-left: none;
+  box-shadow: inset -2px 2px 0 rgba(255, 255, 255, 0.08), inset 6px 0 12px rgba(255, 77, 109, 0.14), 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+
+[data-card-platform="sw2"] > .card-joycon-l::before,
+[data-card-platform="dual"] > .card-joycon-l::before {
+  background: linear-gradient(180deg, #22d3ee 0%, #00c4f0 100%);
+  box-shadow: 0 0 8px rgba(0, 210, 255, 0.45);
+}
+
+[data-card-platform="sw2"] > .card-joycon-r::before,
+[data-card-platform="dual"] > .card-joycon-r::before {
+  background: linear-gradient(180deg, #ff5e7a 0%, #ff3b5c 100%);
+  box-shadow: 0 0 8px rgba(255, 77, 109, 0.45);
 }
 
 /* Contact seam flash when Joy-Con hits & locks onto the console edge */
@@ -4461,21 +4532,27 @@ textarea {
 }
 
 .card-joycon-l {
-  left: -23px;
+  left: -51px;
+  border-radius: 28px 0 0 28px;
 }
 
 .card-joycon-r {
-  right: -23px;
+  right: -51px;
+  border-radius: 0 28px 28px 0;
 }
 
-/* Grid view: keep Joy-Cons compact so two columns stay clean */
+/* Grid view: full-height Joy-Cons proportioned cleanly for 2-column layout */
 #mainContent[data-view-mode="grid"] .card-joycon {
-  width: 18px;
-  height: 72px;
-  margin-top: -36px;
+  width: 34px;
 }
-#mainContent[data-view-mode="grid"] .card-joycon-l { left: -17px; }
-#mainContent[data-view-mode="grid"] .card-joycon-r { right: -17px; }
+#mainContent[data-view-mode="grid"] .card-joycon-l {
+  left: -33px;
+  border-radius: 20px 0 0 20px;
+}
+#mainContent[data-view-mode="grid"] .card-joycon-r {
+  right: -33px;
+  border-radius: 0 20px 20px 0;
+}
 
 /* Resting detached poses before hover (for smooth detach on mouseleave) */
 [data-card-platform="sw1"] > .card-joycon-l,
@@ -4661,15 +4738,18 @@ textarea {
   .news-card[data-card-platform="sw1"]:hover,
   .game-group-card[data-card-platform="sw1"]:hover {
     border-color: rgba(0, 195, 227, 0.38);
+    border-radius: 6px;
     animation: nx-card-hit-sw1 0.48s linear both;
   }
   .news-card[data-card-platform="sw2"]:hover,
   .game-group-card[data-card-platform="sw2"]:hover {
     border-color: rgba(167, 139, 250, 0.44);
+    border-radius: 6px;
     animation: nx-card-hit-sw2 0.44s linear both;
   }
   .news-card[data-card-platform="dual"]:hover {
     border-color: rgba(167, 139, 250, 0.38);
+    border-radius: 6px;
     animation: nx-card-hit-sw2 0.46s linear both;
   }
 

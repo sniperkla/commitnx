@@ -1736,7 +1736,7 @@ function getDetailJoyconPair(platTheme) {
 }
 
 function renderCardJoyconsHtml(platTheme) {
-  const pair = getJoyconPair(platTheme);
+  const pair = getDetailJoyconPair(platTheme);
   if (!pair) return "";
   return `<span class="card-joycon card-joycon-l" aria-hidden="true">${pair.left}</span><span class="card-joycon card-joycon-r" aria-hidden="true">${pair.right}</span>`;
 }
