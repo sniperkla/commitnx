@@ -302,6 +302,12 @@ class NewsHandler(BaseHTTPRequestHandler):
     def _accepts_gzip(self) -> bool:
         return "gzip" in self.headers.get("Accept-Encoding", "").lower()
 
+    def _write_safe(self, data: bytes) -> None:
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
     def _send_json(
         self,
         data: dict | list,
@@ -340,7 +346,7 @@ class NewsHandler(BaseHTTPRequestHandler):
             for k, v in extra_headers:
                 self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(body)
+        self._write_safe(body)
 
     def _read_json_body(self) -> dict | None:
         try:
@@ -429,7 +435,7 @@ class NewsHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store" if is_index else "no-cache, must-revalidate")
         self.end_headers()
-        self.wfile.write(data)
+        self._write_safe(data)
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -452,7 +458,7 @@ class NewsHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", f"private, max-age={max_age}")
             self.end_headers()
-            self.wfile.write(data)
+            self._write_safe(data)
             return
 
         if path.startswith("/api/"):
@@ -891,6 +897,16 @@ class NewsHandler(BaseHTTPRequestHandler):
         self.send_error(404, "Unknown API endpoint")
 
 
+class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    """Suppress noisy tracebacks when clients or reverse proxies disconnect mid-response."""
+
+    def handle_error(self, request, client_address) -> None:
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main() -> None:
     db.init_db()
     if db.get_settings(decrypt_secrets=False).get("migrated_new_game_v1") != "1":
@@ -923,7 +939,7 @@ def main() -> None:
     server = None
     for candidate in range(port, port + 10):
         try:
-            server = ThreadingHTTPServer((BIND_HOST, candidate), NewsHandler)
+            server = QuietThreadingHTTPServer((BIND_HOST, candidate), NewsHandler)
             port = candidate
             break
         except OSError:
