@@ -49,7 +49,7 @@ const state = {
 
 const MAX_VISIBLE_GAME_PILLS = 6;
 const EXTRA_GAMES_CHUNK = 50;
-const GAME_CARD_VISIBLE_UPDATES = 3;
+const GAME_CARD_VISIBLE_UPDATES = 1;
 
 function isMobileViewport() {
   return Boolean(window.matchMedia && window.matchMedia("(max-width: 680px)").matches);
@@ -2040,7 +2040,7 @@ function wireEvents() {
       card.classList.remove("is-collapsed");
       target.disabled = true;
       target.textContent = "Loading…";
-      body.innerHTML = renderHistorySkeleton(3);
+      body.innerHTML = renderHistorySkeleton(GAME_CARD_VISIBLE_UPDATES);
       apiGet(`/api/game-history/${encodeURIComponent(tid)}`)
         .then((res) => {
           const list = res.commits || [];
