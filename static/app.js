@@ -47,7 +47,7 @@ const state = {
   lastSyncResult: null,
 };
 
-const MAX_VISIBLE_GAME_PILLS = 6;
+const MAX_VISIBLE_GAME_PILLS = 2;
 const EXTRA_GAMES_CHUNK = 50;
 const GAME_CARD_VISIBLE_UPDATES = 1;
 
@@ -1638,7 +1638,7 @@ function sortAffectedGames(games) {
 }
 
 function getVisibleGamePillsLimit() {
-  return getEffectiveViewMode() === "grid" ? 1 : MAX_VISIBLE_GAME_PILLS;
+  return getEffectiveViewMode() === "grid" || isMobileViewport() ? 1 : MAX_VISIBLE_GAME_PILLS;
 }
 
 function renderGamePill(g) {

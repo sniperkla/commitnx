@@ -2557,8 +2557,41 @@ textarea {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   margin-bottom: 9px;
+}
+
+.card-top .pill-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.card-top .pill-new,
+.card-top .pill-new-game,
+.card-top .pill-global,
+.card-top .pill-more,
+.card-top .pill-shader,
+.card-top .pill-cat {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.card-top .pill-switch1,
+.card-top .pill-switch2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.card-top .pill-switch1 > span,
+.card-top .pill-switch2 > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .pill-row {
@@ -2947,6 +2980,8 @@ textarea {
   font-size: 11.5px;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .card-title {
