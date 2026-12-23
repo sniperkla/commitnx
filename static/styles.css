@@ -2098,9 +2098,9 @@ textarea {
 }
 
 #mainContent[data-view-mode="grid"] .game-more-btn {
-  margin-top: 8px;
-  padding: 5px 9px;
-  font-size: 11.5px;
+  margin-top: 0;
+  padding: 4px 8px;
+  font-size: 11px;
 }
 
 @media (max-width: 680px) {
@@ -2541,7 +2541,28 @@ textarea {
   padding: 15px 17px;
   box-shadow: var(--shadow), var(--card-rim);
   contain: layout style;
+  display: flex;
+  flex-direction: column;
   transition: border-color 0.18s ease;
+}
+
+#mainContent:not([data-view-mode="grid"]) .news-card,
+#mainContent:not([data-view-mode="grid"]) .game-group-card:not(.is-collapsed) {
+  min-height: 186px;
+}
+
+#mainContent:not([data-view-mode="grid"]) .news-card .card-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#mainContent:not([data-view-mode="grid"]) .news-card .card-main-row {
+  margin-bottom: 10px;
+}
+
+#mainContent:not([data-view-mode="grid"]) .news-card .card-actions {
+  margin-top: auto;
 }
 
 .news-card:hover {
@@ -3012,6 +3033,10 @@ textarea {
   overflow: hidden;
 }
 
+.card-desc.clamp-2 {
+  min-height: calc(1.48em * 2);
+}
+
 .read-more-btn {
   margin-top: 4px;
   font-size: 11.5px;
@@ -3033,6 +3058,18 @@ textarea {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.card-actions-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.card-actions-left .read-more-btn {
+  margin-top: 0;
   font-size: 12px;
 }
 
@@ -3099,6 +3136,8 @@ textarea {
   max-width: 100%;
   overflow: hidden;
   contain: layout style;
+  display: flex;
+  flex-direction: column;
   transition: border-color 0.18s ease;
 }
 
@@ -3121,9 +3160,15 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
   max-width: 100%;
+  overflow: hidden;
+}
+
+.game-group-title .pill,
+.game-group-title .ai-status-slot {
+  flex-shrink: 0;
 }
 
 .game-group-title h3 {
@@ -3133,7 +3178,9 @@ textarea {
   font-weight: 700;
   letter-spacing: -0.015em;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .game-update-list {
@@ -3167,8 +3214,8 @@ textarea {
 }
 
 .game-more-btn {
-  width: 100%;
-  margin-top: 10px;
+  width: auto;
+  margin-top: 0;
   justify-content: center;
 }
 
@@ -3183,25 +3230,60 @@ textarea {
   min-width: 0;
 }
 
-.game-update-item > div {
+.game-update-item > .game-update-main {
   min-width: 0;
   flex: 1 1 0%;
 }
 
-.game-update-item strong {
-  display: block;
+.game-update-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.game-update-side .btn-link {
+  white-space: nowrap;
+}
+
+.game-update-side .read-more-btn {
+  margin-top: 0;
+}
+
+.game-update-item strong.game-update-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
-  margin-bottom: 2px;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  margin-bottom: 3px;
+  min-width: 0;
+}
+
+.game-update-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-update-head .pill {
+  flex-shrink: 0;
 }
 
 .game-update-item p {
   margin: 0;
   font-size: 12px;
+  line-height: 1.48;
   color: var(--text-2);
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.game-update-item p.clamp-2 {
+  min-height: calc(1.48em * 2);
 }
 
 .empty-card {

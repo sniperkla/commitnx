@@ -1054,11 +1054,20 @@ function renderPaginatedList(container, mode, items) {
   syncReadMoreButtons(container);
 }
 
+function getReadMoreParagraph(btn) {
+  if (!btn) return null;
+  if (btn.previousElementSibling && btn.previousElementSibling.tagName === "P") {
+    return btn.previousElementSibling;
+  }
+  const container = btn.closest(".game-update-item, .news-card");
+  return container ? container.querySelector("p[data-clampable='1'], p.card-desc") : null;
+}
+
 function syncReadMoreButtons(scopeEl) {
   if (!scopeEl) return;
   requestAnimationFrame(() => {
     scopeEl.querySelectorAll("[data-read-more]").forEach((btn) => {
-      const p = btn.previousElementSibling;
+      const p = getReadMoreParagraph(btn);
       if (!p || !p.classList.contains("clamp-2")) return;
       const isOverflowing = p.scrollHeight > p.clientHeight + 2;
       btn.classList.toggle("hidden", !isOverflowing);
@@ -1066,32 +1075,39 @@ function syncReadMoreButtons(scopeEl) {
   });
 }
 
-function renderClampedText(text, className = "") {
+function renderClampedText(text, className = "", inlineBtn = true) {
   const s = String(text || "");
   const cls = className ? `${className} clamp-2` : "clamp-2";
   if (s.length <= 100) {
     return `<p${className ? ` class="${className}"` : ""}>${esc(s)}</p>`;
   }
-  return `<p class="${cls}">${esc(s)}</p><button type="button" class="btn-link read-more-btn hidden" data-read-more="1">Read more</button>`;
+  const pHtml = `<p class="${cls}" data-clampable="1">${esc(s)}</p>`;
+  return inlineBtn
+    ? `${pHtml}<button type="button" class="btn-link read-more-btn hidden" data-read-more="1">Read more</button>`
+    : pHtml;
 }
 
 function renderGameUpdateRow(c) {
   const otherCount = Math.max(0, (c.affected_games || []).length - 1);
   const cleanTitle = c.subject || c.headline.split(" — ").slice(-1)[0];
   const newGameBadge = c.has_new_game
-    ? ` <span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>`
+    ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>`
     : "";
   const sharedBadge =
     otherCount > 0
-      ? ` <span class="pill pill-cat">+${otherCount} other game${otherCount === 1 ? "" : "s"}</span>`
+      ? `<span class="pill pill-cat">+${otherCount} other game${otherCount === 1 ? "" : "s"}</span>`
       : "";
+  const hasLongSummary = String(c.summary || "").length > 100;
   return `
     <li class="game-update-item">
-      <div>
-        <strong>${esc(cleanTitle)}${newGameBadge}${sharedBadge}</strong>
-        ${renderClampedText(c.summary)}
+      <div class="game-update-main">
+        <strong class="game-update-head"><span class="game-update-title" title="${esc(cleanTitle)}">${esc(cleanTitle)}</span>${newGameBadge}${sharedBadge}</strong>
+        ${renderClampedText(c.summary, "", false)}
       </div>
-      <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
+      <div class="game-update-side">
+        <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer">${relativeTime(c.date)}</a>
+        ${hasLongSummary ? `<button type="button" class="btn-link read-more-btn hidden" data-read-more="1">Read more</button>` : ""}
+      </div>
     </li>
   `;
 }
@@ -1448,13 +1464,14 @@ function renderGameGroupCard(grp) {
          extraCount > 0
            ? `<ul class="game-update-list game-update-extra hidden">
                 ${extra.map(renderGameUpdateRow).join("")}
-              </ul>
-              <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extraCount}">
-                ${ICO.chevDown}<span>Show ${extraCount} more update${extraCount === 1 ? "" : "s"}</span>
-              </button>`
+              </ul>`
            : ""
        }`
     : `<div class="muted">No updates in the recent feed — click <strong>All-time history</strong> to load past commits from GitHub.</div>`;
+
+  const moreUpdatesBtn = extraCount > 0
+    ? `<button type="button" class="btn btn-sm btn-soft game-more-btn" data-toggle-game-more="${extraCount}" title="Show ${extraCount} more update${extraCount === 1 ? "" : "s"}">${ICO.chevDown}<span>+${extraCount} more</span></button>`
+    : "";
 
   const platTheme = grp.platform === "Switch 2" ? "sw2" : "sw1";
   const grpKey = (grp.title_id || grp.name).toUpperCase();
@@ -1465,7 +1482,7 @@ function renderGameGroupCard(grp) {
       <div class="game-group-header">
         <div class="game-group-title">
           ${gameIconImg(grp.name, grp.title_id, "game-ico-lg")}
-          <h3>${esc(grp.name)}</h3>
+          <h3 title="${esc(grp.name)}">${esc(grp.name)}</h3>
           <span class="pill ${grp.platform === "Switch 2" ? "pill-switch2" : "pill-switch1"}">${esc(grp.platform)}</span>
           ${hasTid ? `<span class="ai-status-slot" data-ai-status-slot="${esc(tidUp)}">${renderAiStatusBadge(gameAiCache.get(tidUp))}</span>` : ""}
           ${grp.isNewGame ? `<span class="pill pill-new-game">${ICO.newGame}<span>New Game</span></span>` : ""}
@@ -1496,6 +1513,7 @@ function renderGameGroupCard(grp) {
           >
             ${tracked ? `${ICO.check}<span>Tracking</span>` : `${ICO.plus}<span>Track Game</span>`}
           </button>
+          ${moreUpdatesBtn}
           <button
             type="button"
             class="btn btn-sm btn-ghost"
@@ -1815,17 +1833,20 @@ function renderNewsCard(c) {
       <div class="card-main-row">
         ${renderCardArtwork(sortedGames, c)}
         <div class="card-text-col">
-          <h3 class="card-title">${esc(c.headline)}</h3>
-          ${renderClampedText(c.summary, "card-desc")}
+          <h3 class="card-title" title="${esc(c.headline)}">${esc(c.headline)}</h3>
+          ${renderClampedText(c.summary, "card-desc", false)}
         </div>
       </div>
 
       ${isGrid ? `<div class="card-meta-row">${metaPillsHtml}</div>` : ""}
 
       <div class="card-actions">
-        <button class="btn-link" data-toggle-tech="${esc(c.sha)}">
-          Technical details (${totalFiles} file${totalFiles === 1 ? "" : "s"})
-        </button>
+        <div class="card-actions-left">
+          <button class="btn-link" data-toggle-tech="${esc(c.sha)}">
+            Technical details (${totalFiles} file${totalFiles === 1 ? "" : "s"})
+          </button>
+          ${String(c.summary || "").length > 100 ? `<button type="button" class="btn-link read-more-btn hidden" data-read-more="1">Read more</button>` : ""}
+        </div>
         <div class="card-actions-right">
           <button type="button" class="btn-link deep-dive-cue" data-deep-dive-sha="${esc(c.sha)}" title="Open deep dive"><span>Deep dive</span>${ICO.chevRight}</button>
           <a class="btn-link" href="${esc(safeHttpsUrl(c.html_url))}" target="_blank" rel="noopener noreferrer"><span>GitHub</span>${ICO.ext}</a>
@@ -1993,7 +2014,7 @@ function wireEvents() {
       return;
     }
     if (target.dataset.readMore) {
-      const p = target.previousElementSibling;
+      const p = getReadMoreParagraph(target);
       if (p) {
         const expanded = !p.classList.toggle("clamp-2");
         target.textContent = expanded ? "Show less" : "Read more";
@@ -2060,13 +2081,28 @@ function wireEvents() {
               extra.length > 0
                 ? `<ul class="game-update-list game-update-extra hidden">
                      ${extra.map(renderGameUpdateRow).join("")}
-                   </ul>
-                   <button type="button" class="btn btn-sm btn-ghost game-more-btn" data-toggle-game-more="${extra.length}">
-                     ${ICO.chevDown}<span>Show ${extra.length} more update${extra.length === 1 ? "" : "s"}</span>
-                   </button>`
+                   </ul>`
                 : ""
             }
           `;
+          const actions = card.querySelector(".game-group-actions");
+          if (actions) {
+            const existingMore = actions.querySelector("[data-toggle-game-more]");
+            if (extra.length > 0) {
+              const moreBtn = existingMore || document.createElement("button");
+              moreBtn.type = "button";
+              moreBtn.className = "btn btn-sm btn-soft game-more-btn";
+              moreBtn.dataset.toggleGameMore = String(extra.length);
+              moreBtn.title = `Show ${extra.length} more update${extra.length === 1 ? "" : "s"}`;
+              moreBtn.innerHTML = `${ICO.chevDown}<span>+${extra.length} more</span>`;
+              if (!existingMore) {
+                const collapseBtn = actions.querySelector("[data-toggle-game-card]");
+                actions.insertBefore(moreBtn, collapseBtn || null);
+              }
+            } else if (existingMore) {
+              existingMore.remove();
+            }
+          }
           target.textContent = `All-time (${list.length})`;
           syncReadMoreButtons(body);
         })
@@ -2078,14 +2114,19 @@ function wireEvents() {
       return;
     }
     if (target.dataset.toggleGameMore) {
-      const body = target.closest(".game-group-body");
-      const extraList = body ? body.querySelector(".game-update-extra") : null;
+      const card = target.closest(".game-group-card");
+      const extraList = card ? card.querySelector(".game-update-extra") : null;
       if (extraList) {
         const count = Number(target.dataset.toggleGameMore) || 0;
+        if (card.classList.contains("is-collapsed")) {
+          card.classList.remove("is-collapsed");
+          const collapseBtn = card.querySelector("[data-toggle-game-card]");
+          if (collapseBtn) collapseBtn.innerHTML = `${ICO.chevDown}<span>Collapse</span>`;
+        }
         const isHidden = extraList.classList.toggle("hidden");
         target.innerHTML = isHidden
-          ? `${ICO.chevDown}<span>Show ${count} more update${count === 1 ? "" : "s"}</span>`
-          : `${ICO.chevUp}<span>Show fewer updates</span>`;
+          ? `${ICO.chevDown}<span>+${count} more</span>`
+          : `${ICO.chevUp}<span>Show less</span>`;
         if (!isHidden) syncReadMoreButtons(extraList);
       }
       return;
