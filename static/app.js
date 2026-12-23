@@ -1514,12 +1514,6 @@ function renderGameGroupCard(grp) {
             ${tracked ? `${ICO.check}<span>Tracking</span>` : `${ICO.plus}<span>Track Game</span>`}
           </button>
           ${moreUpdatesBtn}
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost"
-            data-toggle-game-card="1"
-            title="Collapse or expand this game"
-          >${ICO.chevDown}<span>Collapse</span></button>
         </div>
       </div>
       ${hasTid ? renderCachedAiBox(grp.title_id) : ""}
@@ -2021,14 +2015,6 @@ function wireEvents() {
       }
       return;
     }
-    if (target.dataset.toggleGameCard) {
-      const card = target.closest(".game-group-card");
-      if (card) {
-        const collapsed = card.classList.toggle("is-collapsed");
-        target.innerHTML = collapsed ? `${ICO.chevRight}<span>Expand</span>` : `${ICO.chevDown}<span>Collapse</span>`;
-      }
-      return;
-    }
     if (target.dataset.aiSummary || target.dataset.aiRefresh) {
       const tid = (target.dataset.aiSummary || target.dataset.aiRefresh).toUpperCase();
       const force = Boolean(target.dataset.aiRefresh);
@@ -2096,8 +2082,7 @@ function wireEvents() {
               moreBtn.title = `Show ${extra.length} more update${extra.length === 1 ? "" : "s"}`;
               moreBtn.innerHTML = `${ICO.chevDown}<span>+${extra.length} more</span>`;
               if (!existingMore) {
-                const collapseBtn = actions.querySelector("[data-toggle-game-card]");
-                actions.insertBefore(moreBtn, collapseBtn || null);
+                actions.appendChild(moreBtn);
               }
             } else if (existingMore) {
               existingMore.remove();
@@ -2118,11 +2103,6 @@ function wireEvents() {
       const extraList = card ? card.querySelector(".game-update-extra") : null;
       if (extraList) {
         const count = Number(target.dataset.toggleGameMore) || 0;
-        if (card.classList.contains("is-collapsed")) {
-          card.classList.remove("is-collapsed");
-          const collapseBtn = card.querySelector("[data-toggle-game-card]");
-          if (collapseBtn) collapseBtn.innerHTML = `${ICO.chevDown}<span>Collapse</span>`;
-        }
         const isHidden = extraList.classList.toggle("hidden");
         target.innerHTML = isHidden
           ? `${ICO.chevDown}<span>+${count} more</span>`

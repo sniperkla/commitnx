@@ -4505,11 +4505,13 @@ textarea {
   transition: border-color 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Attachable full-height physical Joy-Con controllers matching card height */
+/* Attachable physical Joy-Con controllers locked to compact single-card height & vertically centered */
 .card-joycon {
   position: absolute;
-  top: -1px;
-  bottom: -1px;
+  top: 50%;
+  bottom: auto;
+  height: 188px;
+  margin-top: -94px;
   width: 52px;
   display: flex;
   align-items: center;
