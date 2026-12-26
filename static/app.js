@@ -123,6 +123,7 @@ let commitMap = new Map();
 let gameGroupMap = new Map();
 let commitFilesCache = new Map();
 let gameAiCache = new Map();
+let gameAiPending = new Map();
 let gamesRegistryPromise = null;
 const $ = (id) => document.getElementById(id);
 
@@ -1323,8 +1324,33 @@ function renderAiBoxInner(tid, res) {
   `;
 }
 
+function renderAiLoadingInner(up, devShort) {
+  return `
+    <div class="game-ai-header">
+      <span class="game-ai-title">${ICO.spark}<span>Analyzing dm/games/${esc(up)} for ${esc(devShort || "your device")}…</span></span>
+    </div>
+    <div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div>
+  `;
+}
+
+function syncAiBoxes(up, html, show = true, fallbackBox = null) {
+  const liveBoxes = Array.from(document.querySelectorAll(`[data-ai-box="${up}"]`));
+  if (fallbackBox && fallbackBox.isConnected && !liveBoxes.includes(fallbackBox)) {
+    liveBoxes.push(fallbackBox);
+  }
+  liveBoxes.forEach((el) => {
+    if (show) el.classList.remove("hidden");
+    else el.classList.add("hidden");
+    if (typeof html === "string") el.innerHTML = html;
+  });
+}
+
 function renderCachedAiBox(tid) {
   const up = (tid || "").toUpperCase();
+  const pending = gameAiPending.get(up);
+  if (pending) {
+    return `<div class="game-ai-box" data-ai-box="${esc(up)}">${renderAiLoadingInner(up, pending.devShort)}</div>`;
+  }
   const cached = gameAiCache.get(up);
   if (cached) {
     return `<div class="game-ai-box" data-ai-box="${esc(up)}">${renderAiBoxInner(up, cached)}</div>`;
@@ -1334,49 +1360,67 @@ function renderCachedAiBox(tid) {
 
 async function runGameAiSummary(tid, box, force = false) {
   const up = tid.toUpperCase();
-  box.classList.remove("hidden");
-  const deviceInfo = await getTargetDeviceInfo();
-  const devShort = deviceInfo.custom_label || deviceInfo.label || "your device";
-  box.innerHTML = `
-    <div class="game-ai-header">
-      <span class="game-ai-title">${ICO.spark}<span>Analyzing dm/games/${esc(up)} for ${esc(devShort)}…</span></span>
-    </div>
-    <div class="skel-lines"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line skel-line-short"></span></div>
-  `;
-  try {
-    const res = await apiPost(`/api/game-ai-summary/${encodeURIComponent(up)}`, {
-      force,
-      device_info: deviceInfo,
-    });
-    if (!res.ok) {
-      if (res.code === "AI_NOT_CONFIGURED") {
-        box.classList.add("hidden");
-        openSettingsModal("ai");
+  const existingPending = gameAiPending.get(up);
+  if (existingPending && !force) {
+    syncAiBoxes(up, renderAiLoadingInner(up, existingPending.devShort), true, box);
+    return existingPending.promise;
+  }
+  const pendingEntry = { devShort: "your device", promise: null };
+  gameAiPending.set(up, pendingEntry);
+  syncAiBoxes(up, renderAiLoadingInner(up, pendingEntry.devShort), true, box);
+
+  const runPromise = (async () => {
+    try {
+      const deviceInfo = await getTargetDeviceInfo();
+      const devShort = deviceInfo.custom_label || deviceInfo.label || "your device";
+      pendingEntry.devShort = devShort;
+      if (gameAiPending.get(up) === pendingEntry) {
+        syncAiBoxes(up, renderAiLoadingInner(up, devShort), true, box);
+      }
+      const res = await apiPost(`/api/game-ai-summary/${encodeURIComponent(up)}`, {
+        force,
+        device_info: deviceInfo,
+      });
+      if (gameAiPending.get(up) !== pendingEntry) return;
+      gameAiPending.delete(up);
+      if (!res.ok) {
+        if (res.code === "AI_NOT_CONFIGURED") {
+          syncAiBoxes(up, "", false, box);
+          openSettingsModal("ai");
+          return;
+        }
+        const errHtml = `
+          <div class="game-ai-header">
+            <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
+            <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
+          </div>
+          <div class="muted">${esc(res.error || "Could not generate AI summary.")}</div>
+        `;
+        syncAiBoxes(up, errHtml, true, box);
         return;
       }
-      box.innerHTML = `
+      gameAiCache.set(up, res);
+      syncAiBoxes(up, renderAiBoxInner(up, res), true, box);
+      document.querySelectorAll(`[data-ai-status-slot="${up}"]`).forEach((slot) => {
+        slot.innerHTML = renderAiStatusBadge(res);
+      });
+    } catch (err) {
+      if (gameAiPending.get(up) === pendingEntry) {
+        gameAiPending.delete(up);
+      }
+      const errHtml = `
         <div class="game-ai-header">
           <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
           <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
         </div>
-        <div class="muted">${esc(res.error || "Could not generate AI summary.")}</div>
+        <div class="muted">AI request failed: ${esc(err.message)}</div>
       `;
-      return;
+      syncAiBoxes(up, errHtml, true, box);
     }
-    gameAiCache.set(up, res);
-    box.innerHTML = renderAiBoxInner(up, res);
-    document.querySelectorAll(`[data-ai-status-slot="${up}"]`).forEach((slot) => {
-      slot.innerHTML = renderAiStatusBadge(res);
-    });
-  } catch (err) {
-    box.innerHTML = `
-      <div class="game-ai-header">
-        <span class="game-ai-title">${ICO.spark}<span>AI Analysis</span></span>
-        <button type="button" class="btn-link" data-ai-close="1">${ICO.x}<span>Hide</span></button>
-      </div>
-      <div class="muted">AI request failed: ${esc(err.message)}</div>
-    `;
-  }
+  })();
+
+  pendingEntry.promise = runPromise;
+  return runPromise;
 }
 
 function openSettingsModal(focusSection = "") {
@@ -2466,7 +2510,11 @@ function wireEvents() {
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
-    loadFeed();
+    if (gameAiPending.size === 0) {
+      loadFeed();
+    } else {
+      scheduleNextPoll(state.syncing);
+    }
     startParallaxCoverCarousels();
     startSnowfall();
   } else {
